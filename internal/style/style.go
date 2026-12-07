@@ -339,7 +339,9 @@ func TreePrefix(prefix string, noColor bool) string {
 // ShouldDisableColor returns true if color should be suppressed:
 //   - NO_COLOR env is set (https://no-color.org)
 //   - TERM=dumb
-//   - stdout is not a terminal
+//
+// Whether stdout is a terminal is checked by the caller (cmd.Execute), which
+// holds the real writer.
 func ShouldDisableColor() bool {
 	if _, ok := os.LookupEnv("NO_COLOR"); ok {
 		return true

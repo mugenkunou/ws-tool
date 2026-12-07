@@ -62,7 +62,7 @@ func TestScratchNewNamesTheFinalPath(t *testing.T) {
 	out := e.mustRun(t, "y\n", "scratch", "new", "proxy-auth", "--no-shell", "--no-date")
 	want := filepath.Join(e.root, "proxy-auth")
 	// No terminal here, so no prompt: the action is accepted and its line names the final path.
-	if strings.Contains(out, "[y/n/a/q]") || !strings.Contains(out, "✔ Create "+want) {
+	if strings.Contains(out, "[y/n/a/q]") || !strings.Contains(out, "[ok] Create "+want) {
 		t.Fatalf("the plan line names the final path:\n%s", out)
 	}
 	if !exists2(filepath.Join(e.root, "proxy-auth", ".ws-meta.json")) {
@@ -71,7 +71,7 @@ func TestScratchNewNamesTheFinalPath(t *testing.T) {
 
 	// A name that is taken gets -2, and the plan says so before it runs.
 	out = e.mustRun(t, "y\n", "scratch", "new", "proxy-auth", "--no-shell", "--no-date")
-	if !strings.Contains(out, "✔ Create "+want+"-2") {
+	if !strings.Contains(out, "[ok] Create "+want+"-2") {
 		t.Fatalf("collision:\n%s", out)
 	}
 
@@ -79,6 +79,33 @@ func TestScratchNewNamesTheFinalPath(t *testing.T) {
 	out = e.mustRun(t, "y\n", "scratch", "new", "dated", "--no-shell")
 	if !strings.Contains(out, filepath.Join(e.root, "dated.")) {
 		t.Fatalf("date suffix:\n%s", out)
+	}
+}
+
+// Captured output carries no escape codes: `d=$(ws scratch new x)` once
+// produced "  \e[2m/home/…\e[0m" and a directory named after it.
+func TestScratchNewPrintsNoColorWhenNotATerminal(t *testing.T) {
+	e := newScEnv(t)
+	t.Setenv("TERM", "xterm-256color")
+	_ = os.Unsetenv("NO_COLOR")
+	code, out, errOut := e.run("", "scratch", "new", "plain", "--no-shell", "--no-date")
+	if code != 0 || strings.Contains(out+errOut, "\x1b") {
+		t.Fatalf("exit %d, escape codes in output:\nstdout: %q\nstderr: %q", code, out, errOut)
+	}
+}
+
+func TestScratchNewPrintPath(t *testing.T) {
+	e := newScEnv(t)
+	code, out, errOut := e.run("", "scratch", "new", "bare", "--no-date", "--print-path")
+	want := filepath.Join(e.root, "bare")
+	if code != 0 || out != want+"\n" {
+		t.Fatalf("stdout is only the path: exit %d\nstdout: %q\nstderr: %q", code, out, errOut)
+	}
+	if !exists2(filepath.Join(want, ".ws-meta.json")) {
+		t.Fatal("the directory is created")
+	}
+	if !strings.Contains(errOut, "Create "+want) {
+		t.Fatalf("the plan line goes to stderr:\n%s", errOut)
 	}
 }
 

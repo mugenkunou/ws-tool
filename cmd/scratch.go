@@ -141,10 +141,19 @@ func (e scratchEnv) new(args []string, globals globalFlags, stdin io.Reader, std
 	fs.SetOutput(io.Discard)
 	noShell := fs.Bool("no-shell", false, "")
 	noDate := fs.Bool("no-date", false, "")
+	printPath := fs.Bool("print-path", false, "")
 	registerGlobalFlags(fs, &globals)
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 1
+	}
+	// With --print-path only the new path reaches stdout, so `d="$(ws scratch
+	// new --print-path x)"` works. The plan lines and the name prompt go to
+	// stderr, and no shell starts.
+	pathOut := stdout
+	if *printPath {
+		*noShell = true
+		stdout = stderr
 	}
 	if len(fs.Args()) > 1 {
 		fmt.Fprintln(stderr, "ws scratch new takes one name; quote a name that contains spaces")
@@ -203,6 +212,10 @@ func (e scratchEnv) new(args []string, globals globalFlags, stdin io.Reader, std
 		})
 	}
 	if planResult.WasExecuted("scratch-new") {
+		if *printPath {
+			fmt.Fprintln(pathOut, res.Path)
+			return planResult.ExitCode()
+		}
 		out := textOut(globals, stdout)
 		fmt.Fprintf(out, "  %s\n", style.Mutedf(globals.noColor, "%s", res.Path))
 		if !*noShell {

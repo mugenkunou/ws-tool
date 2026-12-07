@@ -11,6 +11,7 @@ import (
 
 	"github.com/mugenkunou/ws-tool/internal/editor"
 	"github.com/mugenkunou/ws-tool/internal/style"
+	"github.com/mugenkunou/ws-tool/internal/tui"
 	"github.com/mugenkunou/ws-tool/internal/workspace"
 	"github.com/mugenkunou/ws-tool/internal/wsconfig"
 )
@@ -41,6 +42,11 @@ func Execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 1
+	}
+	// Color only a terminal. Escape codes in captured output end up in paths:
+	// `d=$(ws scratch new x)` once created a directory named "  \e[2m".
+	if !writerIsTTY(stdout) {
+		globals.noColor = true
 	}
 
 	rest, code, removed := resolveAlias(rest, &globals, stderr)
@@ -475,6 +481,12 @@ func readLine(r io.Reader) (string, error) {
 func isTerminalWriter(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	return ok && isTerminalFile(f)
+}
+
+// writerIsTTY reports whether w is a terminal. Buffers and pipes are not.
+func writerIsTTY(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && tui.IsTTY(f.Fd())
 }
 
 func isTerminalFile(f *os.File) bool {

@@ -141,7 +141,7 @@ var commands = []command{
 	{Path: []string{"scratch", "ls"}, Summary: "scratch directories", RO: true,
 		Fields: fieldsOf(func() resource.Schema[scratch.Entry] { return scratch.Schema(resource.CLIView()) })},
 	{Path: []string{"scratch", "new"}, Args: "[name]", Summary: "create one and start a shell in it",
-		Flags: []flagDoc{{Name: "--no-date", Desc: "no .YYYY-MM suffix"}, noScratchShell}},
+		Flags: []flagDoc{{Name: "--no-date", Desc: "no .YYYY-MM suffix"}, noScratchShell, {Name: "--print-path", Desc: "print only the new path (implies --no-shell)"}}},
 	{Path: []string{"scratch", "add"}, Args: "<path…>", Summary: "move an existing path into scratch"},
 	{Path: []string{"scratch", "open"}, Args: "<name>", Summary: "start a shell in one", RO: true,
 		Flags: []flagDoc{noScratchShell, {Name: "--print-path", Desc: "print only the resolved path"}}},

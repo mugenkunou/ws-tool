@@ -49,6 +49,7 @@ var CLIFlagCoverage = []FlagCoverage{
 	{CLI: "skill uninstall", Flag: "--tool", How: "n/a: the tool chooser asks which tool"},
 	{CLI: "scratch new", Flag: "--no-date", How: "CLI only: the TUI always adds the .YYYY-MM suffix"},
 	{CLI: "scratch new", Flag: "--no-shell", How: "CLI only: the TUI always starts a shell in the new directory"},
+	{CLI: "scratch new", Flag: "--print-path", How: "CLI only: a script flag (prints a bare path)"},
 	{CLI: "scratch open", Flag: "--no-shell", How: "CLI only: the TUI always starts a shell in the directory"},
 	{CLI: "scratch open", Flag: "--print-path", How: "CLI only: a script flag (prints a bare path)"},
 	{CLI: "scratch tag", Flag: "--rm", How: "the tag prompt (t): `-tag` removes a tag"},
