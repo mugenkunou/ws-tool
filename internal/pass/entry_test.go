@@ -163,7 +163,7 @@ func TestAuditConvention(t *testing.T) {
 	root := t.TempDir()
 	for _, f := range []string{
 		"svc/db-prod/password", "svc/db-prod/password-2", "svc/Bad_One/token", "svc/ok-prod/token",
-		"me/bank", "docker-credential-helpers/x/y", "git/github.com", "web/site", "web/multi", "web/other", "top",
+		"me/bank", "docker-credential-helpers/x/y", "git/github.com", "joplin/sync", "web/site", "web/multi", "web/other", "top",
 	} {
 		p := filepath.Join(root, f+".gpg")
 		os.MkdirAll(filepath.Dir(p), 0o755)
@@ -195,6 +195,9 @@ func TestAuditConvention(t *testing.T) {
 		if !have[w] {
 			t.Errorf("missing %q in %+v", w, got)
 		}
+	}
+	if have["unmanaged-folder joplin"] || shown["joplin/sync"] != 0 {
+		t.Error("joplin is tool-owned: not reported, not decrypted")
 	}
 	if have["mixed-format web/multi"] || have["legacy-format web/multi"] {
 		t.Error("form (b) entry is not a finding")

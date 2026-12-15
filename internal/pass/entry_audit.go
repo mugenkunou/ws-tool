@@ -40,6 +40,10 @@ func storeEntryNames(root string) []string {
 	return out
 }
 
+// toolFolder reports a top-level folder another tool owns: ws credential's git/
+// and joplin/. It is neither reported as unmanaged nor decrypted.
+func toolFolder(top string) bool { return top == CredentialRoot || top == "joplin" }
+
 // AuditConvention checks the store against the entry convention. me/ and
 // docker-credential-helpers/ are never reported. Names come from file names;
 // the mixed-format check runs `pass show` on the entries outside git/ and
@@ -58,7 +62,7 @@ func auditConvention(storePath string, show func(string) (Entry, error)) []Conve
 		}
 		top := TopFolder(e)
 		if top != ManagedRoot {
-			if top != CredentialRoot && !seenTop[top] {
+			if !toolFolder(top) && !seenTop[top] {
 				seenTop[top] = true
 				out = append(out, ConventionFinding{Entry: top, Code: "unmanaged-folder",
 					Message: "outside svc/: agents read it but ws pass put will not write it; `ws pass organize` plans the move"})
@@ -72,7 +76,7 @@ func auditConvention(storePath string, show func(string) (Entry, error)) []Conve
 				byNorm[k] = append(byNorm[k], e)
 			}
 		}
-		if top == CredentialRoot {
+		if toolFolder(top) {
 			continue
 		}
 		if ent, err := show(e); err == nil && ent.Mixed {
