@@ -43,17 +43,21 @@ func passOrganize(args []string, globals globalFlags, stdin io.Reader, stdout, s
 	ws, _, _ := optionalWorkspace(globals)
 
 	if !*apply {
-		return organizePlan(store, ws, *planFile, stdout, stderr)
+		progress := stderr
+		if globals.quiet {
+			progress = io.Discard
+		}
+		return organizePlan(store, ws, *planFile, stdout, stderr, progress)
 	}
 	return organizeApply(store, ws, *planFile, *fixReaders, globals.dryRun, stdout, stderr)
 }
 
-func organizePlan(store pass.Store, ws, planFile string, stdout, stderr io.Writer) int {
+func organizePlan(store pass.Store, ws, planFile string, stdout, stderr, progress io.Writer) int {
 	name := ""
 	if u, err := user.Current(); err == nil {
 		name = u.Username
 	}
-	rows, err := pass.BuildPlan(store, name)
+	rows, err := pass.BuildPlanProgress(store, name, progress)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

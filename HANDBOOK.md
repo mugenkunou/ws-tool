@@ -3037,9 +3037,11 @@ Turns the existing store into the entry convention, in two steps that never over
 
 **Plan** (no `--apply`, read-only). Builds one row per entry from `pass ls`, and writes the
 plan as a tab-separated file (`action`, `from`, `to`, `why`) to `--plan <file>`, or to stdout.
-The file must not exist yet. The only look inside an entry is an in-memory `pass show` that
+The file must not exist yet. The only look inside an entry is an in-memory `pass show`, run by 8 workers in parallel
+(row order stays the same), that
 records whether it is legacy `KEY=value`, which keys it has, and a hash; no secret text is
-kept or printed. Actions:
+kept or printed. Tool-owned and `me/` entries are not decrypted. A progress line
+(`read 200/400 entries`) goes to stderr every 100 entries unless `--quiet`. Actions:
 
 | Action | Meaning |
 | --- | --- |
@@ -3047,7 +3049,7 @@ kept or printed. Actions:
 | `mv` | rename or move into `svc/<system>-<instance>/<name>` |
 | `to-me` | move under `me/`, the human-only folder |
 | `convert` | rewrite a legacy `KEY=value` entry as secret, blank line, `key: value` lines |
-| `dedupe` | same content as another entry: remove the duplicate, keep the other |
+| `dedupe` | same content as another entry: remove the duplicate, keep the other. `to` is the kept entry's final path (after its own row has run); the kept entry is the one whose name is, or can be made, conformant (already clean first, then one already under `svc/`, then the shortest). If no entry of the group can get a conformant name, the group gets `review` rows instead |
 | `review` | ambiguous (IP in the name, name collision, no recognised secret key): left in place until you edit the row |
 
 Each `mv`, `to-me` and `convert` row is followed by a `# readers:` comment with the
@@ -3058,6 +3060,7 @@ folder heuristics are one table, `FolderRules` in `internal/pass/organize.go`.
 `keep` and `review` rows are skipped. It refuses a dirty pass git tree, and prints
 `git -C <store> reset --hard <HEAD>` as the way back. Every row is checked before any runs:
 the source must exist, a target is never overwritten, and targets must match the convention.
+`dedupe` rows run first and compare content with the kept entry at its current path, before anything moves.
 It stops at the first failure. `--dry-run` checks the plan and prints what it would do.
 Scripts that read a moved path are listed with the exact `sed` line; `--fix-readers` also
 rewrites them. Run `--apply` only after reading the plan: it moves real entries.

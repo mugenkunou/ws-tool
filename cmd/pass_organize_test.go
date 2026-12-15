@@ -72,7 +72,7 @@ func TestPassOrganizePlanApplyFixReaders(t *testing.T) {
 	}
 	b, _ := os.ReadFile(plan)
 	text := string(b)
-	for _, w := range []string{"convert\tapps/crm\tsvc/apps-default/crm", "dedupe\tapps/crm-copy\tapps/crm", "review\tzoho/mail\tme/zoho/mail", "# readers: scripts/x.sh:1"} {
+	for _, w := range []string{"convert\tapps/crm\tsvc/apps-default/crm", "dedupe\tapps/crm-copy\tsvc/apps-default/crm", "review\tzoho/mail\tme/zoho/mail", "# readers: scripts/x.sh:1"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("plan lacks %q:\n%s", w, text)
 		}

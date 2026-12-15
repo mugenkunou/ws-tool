@@ -136,6 +136,11 @@ func Conformant(p string) bool {
 		strings.Contains(segs[1], "-") && orgSegRe.MatchString(segs[2])
 }
 
+// cleanPath reports whether p is conformant and free of the OS user name.
+func cleanPath(p, user string) bool {
+	return Conformant(p) && !(len(user) >= 3 && strings.Contains(strings.ToLower(p), strings.ToLower(user)))
+}
+
 // ── content (in memory only) ──────────────────────────────────────
 
 // LegacyKeys reports whether content is a legacy KEY=value entry (its first
@@ -212,10 +217,83 @@ func hashOf(b []byte) string {
 
 // ── plan ──────────────────────────────────────────────────────────
 
+// planWorkers is the number of concurrent `pass show` calls while planning.
+var planWorkers = 8
+
+// progressEvery is how many entries are read between progress lines.
+const progressEvery = 100
+
+type entryInfo struct {
+	hash   string
+	legacy bool
+	keys   []string
+}
+
+// needsRead says whether an entry must be decrypted to be planned. Tool-owned
+// entries are kept and me/ entries are human-only: neither is judged by content.
+func needsRead(n string) bool {
+	if strings.HasPrefix(n, "me/") {
+		return false
+	}
+	return !(ruleFor(n).Kind == KindTool && !strings.HasPrefix(n, "svc/"))
+}
+
+// readInfos decrypts the entries in names with a bounded worker pool and keeps
+// only the structural facts (legacy flag, key names, hash). Results do not depend
+// on the order the workers finish. progress (may be nil) gets "read N/M entries".
+func readInfos(s Store, names []string, progress io.Writer) map[string]entryInfo {
+	var todo []string
+	for _, n := range names {
+		if needsRead(n) {
+			todo = append(todo, n)
+		}
+	}
+	type result struct {
+		name string
+		info entryInfo
+		ok   bool
+	}
+	jobs := make(chan string)
+	results := make(chan result)
+	for w := 0; w < planWorkers; w++ {
+		go func() {
+			for n := range jobs {
+				b, err := s.Show(n)
+				if err != nil || len(b) == 0 {
+					results <- result{name: n} // undecryptable or empty: judged by name only
+					continue
+				}
+				keys, legacy := LegacyKeys(b)
+				results <- result{n, entryInfo{hashOf(b), legacy, keys}, true}
+			}
+		}()
+	}
+	go func() {
+		for _, n := range todo {
+			jobs <- n
+		}
+		close(jobs)
+	}()
+	infos := map[string]entryInfo{}
+	for i := 1; i <= len(todo); i++ {
+		r := <-results
+		if r.ok {
+			infos[r.name] = r.info
+		}
+		if progress != nil && i%progressEvery == 0 {
+			fmt.Fprintf(progress, "read %d/%d entries\n", i, len(todo))
+		}
+	}
+	return infos
+}
+
 // BuildPlan reads the store through pass (names, plus an in-memory structural
 // look at each entry) and proposes rows. It changes nothing and keeps no secret
 // text: only the legacy flag, the legacy key names and a content hash.
-func BuildPlan(s Store, user string) ([]Row, error) {
+func BuildPlan(s Store, user string) ([]Row, error) { return BuildPlanProgress(s, user, nil) }
+
+// BuildPlanProgress is BuildPlan with a progress line on w every 100 entries read.
+func BuildPlanProgress(s Store, user string, progress io.Writer) ([]Row, error) {
 	names, err := s.List()
 	if err != nil {
 		return nil, err
@@ -225,47 +303,62 @@ func BuildPlan(s Store, user string) ([]Row, error) {
 	for _, n := range names {
 		exists[n] = true
 	}
+	infos := readInfos(s, names, progress)
 
-	type info struct {
-		hash    string
-		legacy  bool
-		keys    []string
-		content bool
-	}
-	infos := map[string]info{}
-	for _, n := range names {
-		if ruleFor(n).Kind == KindTool && !strings.HasPrefix(n, "svc/") {
-			continue
-		}
-		b, err := s.Show(n)
-		if err != nil || len(b) == 0 {
-			continue // undecryptable or empty: judged by name only
-		}
-		keys, legacy := LegacyKeys(b)
-		infos[n] = info{hash: hashOf(b), legacy: legacy, keys: keys, content: true}
-	}
-
-	// Duplicates: identical content, kept = already conformant, else first by name.
+	// Duplicates: identical content. The kept entry is the one whose final path
+	// is conformant: one already conformant, else the best cleaned name.
 	byHash := map[string][]string{}
 	for _, n := range names {
-		if in, ok := infos[n]; ok && !strings.HasPrefix(n, "me/") {
+		if in, ok := infos[n]; ok {
 			byHash[in.hash] = append(byHash[in.hash], n)
 		}
 	}
 	dup := map[string]string{} // dup -> kept
-	for _, group := range byHash {
+	var hashes []string
+	for h := range byHash {
+		hashes = append(hashes, h)
+	}
+	sort.Strings(hashes)
+	noKeeper := map[string]bool{}
+	for _, h := range hashes {
+		group := byHash[h]
 		if len(group) < 2 {
 			continue
 		}
-		kept := group[0]
+		kept := ""
+		bestLen := 0
 		for _, n := range group {
-			if Conformant(n) {
-				kept = n
-				break
+			final := ""
+			if cleanPath(n, user) {
+				final = n
+			} else {
+				in := infos[n]
+				r := classify(n, user, in.legacy, in.keys, exists, map[string]string{})
+				if (r.Action == ActMv || r.Action == ActConvert) && Conformant(r.To) {
+					final = r.To
+				}
+			}
+			if final == "" {
+				continue
+			}
+			// already clean wins; then an entry already in svc/ (a rename, not a
+			// move from a legacy folder); then the shortest final path; the
+			// first by name on ties
+			rank := 2*len(final) + 1000
+			if strings.HasPrefix(n, "svc/") {
+				rank = len(final) + 1
+			}
+			if final == n {
+				rank = 0
+			}
+			if kept == "" || rank < bestLen {
+				kept, bestLen = n, rank
 			}
 		}
 		for _, n := range group {
-			if n != kept {
+			if kept == "" {
+				noKeeper[n] = true
+			} else if n != kept {
 				dup[n] = kept
 			}
 		}
@@ -273,15 +366,49 @@ func BuildPlan(s Store, user string) ([]Row, error) {
 
 	var rows []Row
 	claimed := map[string]string{} // target -> from
+	rowOf := map[string]int{}
 	for _, n := range names {
-		if k, ok := dup[n]; ok {
-			rows = append(rows, Row{ActDedupe, n, k, "identical content to " + k, nil})
+		if _, ok := dup[n]; ok {
+			rows = append(rows, Row{})
+			rowOf[n] = len(rows) - 1
 			continue
 		}
 		in := infos[n]
-		rows = append(rows, classify(n, user, in.legacy, in.keys, exists, claimed))
+		r := classify(n, user, in.legacy, in.keys, exists, claimed)
+		if noKeeper[n] && r.Action != ActReview {
+			r = Row{ActReview, n, n, "identical content to another entry, and no entry of the group has a name that can be made conformant", nil}
+		}
+		rows = append(rows, r)
+		rowOf[n] = len(rows) - 1
+	}
+	// A kept entry whose own row came out as review cannot be a safe target:
+	// its whole group goes to review.
+	bad := map[string]bool{}
+	for _, k := range dup {
+		if rows[rowOf[k]].Action == ActReview {
+			bad[k] = true
+		}
+	}
+	for _, n := range names {
+		d, isDup := dup[n]
+		if !isDup {
+			continue
+		}
+		if bad[d] {
+			rows[rowOf[n]] = Row{ActReview, n, n, "identical content to " + d + ", whose own row needs review", nil}
+			continue
+		}
+		rows[rowOf[n]] = Row{ActDedupe, n, finalPath(rows[rowOf[d]]), "identical content to " + d, nil}
 	}
 	return rows, nil
+}
+
+// finalPath is where an entry ends up once its own row has run.
+func finalPath(r Row) string {
+	if r.Action == ActMv || r.Action == ActConvert || r.Action == ActToMe {
+		return r.To
+	}
+	return r.From
 }
 
 func ruleFor(name string) FolderRule {
@@ -339,7 +466,7 @@ func classify(n, user string, legacy bool, keys []string, exists map[string]bool
 		return Row{ActKeep, n, n, "human-only folder", nil}
 	}
 	if segs[0] == "svc" {
-		if Conformant(n) {
+		if cleanPath(n, user) {
 			return finish(n, "")
 		}
 		if len(segs) != 3 {
@@ -537,7 +664,9 @@ func CheckRows(rows []Row, names []string) ([]Row, error) {
 				return nil, fmt.Errorf("%s: target %s is not svc/<system>-<instance>/<name>", tag, r.To)
 			}
 		case ActDedupe:
-			if !have[r.To] || r.To == r.From {
+			// To is the kept entry's final path: it may not exist yet when the
+			// kept entry has its own mv/convert/to-me row, which runs later.
+			if cur := keptNow(rows, r); !have[cur] || cur == r.From || r.To == r.From {
 				return nil, fmt.Errorf("%s: kept entry %s must exist and differ", tag, r.To)
 			}
 		}
@@ -553,6 +682,17 @@ func CheckRows(rows []Row, names []string) ([]Row, error) {
 		todo = append(todo, r)
 	}
 	return todo, nil
+}
+
+// keptNow is where the kept entry of a dedupe row is while the dedupe row runs:
+// its current path when another row moves it to d.To, else d.To itself.
+func keptNow(rows []Row, d Row) string {
+	for _, r := range rows {
+		if r.Action != ActDedupe && r.Action != ActKeep && r.Action != ActReview && r.To == d.To && r.From != d.To {
+			return r.From
+		}
+	}
+	return d.To
 }
 
 // Apply runs the rows through pass. It refuses a dirty git tree, prints the
@@ -582,7 +722,7 @@ func Apply(s Store, rows []Row, out io.Writer) ([]Row, error) {
 
 	var done []Row
 	for _, r := range todo {
-		if err := applyRow(s, r); err != nil {
+		if err := applyRow(s, r, keptNow(todo, r)); err != nil {
 			return done, fmt.Errorf("%s %s: %w (stopped; %d row(s) done)", r.Action, r.From, err, len(done))
 		}
 		after, err := s.List()
@@ -594,7 +734,11 @@ func Apply(s Store, rows []Row, out io.Writer) ([]Row, error) {
 			set[n] = true
 		}
 		inPlace := r.Action == ActConvert && r.To == r.From
-		if (inPlace && !set[r.To]) || (!inPlace && (!set[r.To] || set[r.From])) {
+		target := r.To
+		if r.Action == ActDedupe {
+			target = keptNow(todo, r) // the kept entry has not moved yet
+		}
+		if (inPlace && !set[r.To]) || (!inPlace && (!set[target] || set[r.From])) {
 			return done, fmt.Errorf("%s %s: pass ls does not show the expected result (stopped)", r.Action, r.From)
 		}
 		done = append(done, r)
@@ -607,7 +751,7 @@ func Apply(s Store, rows []Row, out io.Writer) ([]Row, error) {
 	return done, nil
 }
 
-func applyRow(s Store, r Row) error {
+func applyRow(s Store, r Row, kept string) error {
 	switch r.Action {
 	case ActMv, ActToMe:
 		return s.Mv(r.From, r.To)
@@ -616,12 +760,12 @@ func applyRow(s Store, r Row) error {
 		if err != nil {
 			return err
 		}
-		b, err := s.Show(r.To)
+		b, err := s.Show(kept)
 		if err != nil {
 			return err
 		}
 		if len(a) == 0 || hashOf(a) != hashOf(b) {
-			return fmt.Errorf("content of %s and %s is not identical; left alone", r.From, r.To)
+			return fmt.Errorf("content of %s and %s is not identical; left alone", r.From, kept)
 		}
 		return s.Remove(r.From)
 	case ActConvert:

@@ -8,7 +8,9 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 type fakeStore struct {
@@ -102,7 +104,7 @@ func TestBuildPlanActions(t *testing.T) {
 		"zoho/mail":                {ActReview, "me/zoho/mail"},
 		"mystery/thing":            {ActReview, "mystery/thing"},
 		"me/private":               {ActKeep, "me/private"},
-		"apps/crm-copy":            {ActDedupe, "apps/crm"},
+		"apps/crm-copy":            {ActDedupe, "svc/apps-default/crm"},
 		"pitstop/db-1":             {ActReview, "svc/pitstop-default/db"},
 	}
 	for from, w := range want {
@@ -315,4 +317,121 @@ func TestReaders(t *testing.T) {
 	if c, _ := os.ReadFile(filepath.Join(ws, "notes/c.txt")); string(c) != "apps/crm\n" {
 		t.Fatal("files outside scripts/ and configs/ must not change")
 	}
+}
+
+func TestDedupeKeepsConformantFinalPath(t *testing.T) {
+	s := &fakeStore{entries: map[string]string{
+		"svc/mac-studio-bob-ait/password": "same\n",
+		"server/csez/gpu-csez":            "same\n",
+		"misc/other":                      "different\n",
+	}}
+	rows, err := BuildPlan(s, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := rowMap(rows)
+	k := m["svc/mac-studio-bob-ait/password"]
+	if k.Action != ActMv || k.To != "svc/mac-studio-ait/password" {
+		t.Fatalf("kept entry: %+v", k)
+	}
+	d := m["server/csez/gpu-csez"]
+	if d.Action != ActDedupe || d.To != k.To {
+		t.Fatalf("dedupe must name the final path %s: %+v", k.To, d)
+	}
+	// apply: duplicate is verified against the kept entry before it moves
+	var out bytes.Buffer
+	if _, err := Apply(s, rows, &out); err != nil {
+		t.Fatal(err, out.String())
+	}
+	if _, ok := s.entries["server/csez/gpu-csez"]; ok {
+		t.Fatal("dup not removed")
+	}
+	if s.entries["svc/mac-studio-ait/password"] != "same\n" {
+		t.Fatalf("kept not moved: %v", s.entries)
+	}
+	if s.calls[0] != "rm server/csez/gpu-csez" {
+		t.Fatalf("dedupe must run before the move: %v", s.calls)
+	}
+}
+
+func TestDedupeNoConformantNameIsReview(t *testing.T) {
+	s := &fakeStore{entries: map[string]string{
+		"mystery/a": "same\n",
+		"mystery/b": "same\n",
+	}}
+	rows, _ := BuildPlan(s, "bob")
+	for _, r := range rows {
+		if r.Action != ActReview {
+			t.Fatalf("want review rows only: %+v", rows)
+		}
+	}
+}
+
+func TestDedupeApplyRefusesDifferentContentAtCurrentPath(t *testing.T) {
+	s := &fakeStore{entries: map[string]string{
+		"svc/mac-studio-bob-ait/password": "one\n",
+		"server/csez/gpu-csez":            "two\n",
+	}}
+	rows := []Row{
+		{ActMv, "svc/mac-studio-bob-ait/password", "svc/mac-studio-ait/password", "", nil},
+		{ActDedupe, "server/csez/gpu-csez", "svc/mac-studio-ait/password", "", nil},
+	}
+	if _, err := Apply(s, rows, &bytes.Buffer{}); err == nil || s.entries["server/csez/gpu-csez"] == "" {
+		t.Fatalf("err=%v", err)
+	}
+	if len(s.calls) != 0 {
+		t.Fatalf("hash check must precede any change: %v", s.calls)
+	}
+}
+
+type countingStore struct {
+	*fakeStore
+	mu    sync.Mutex
+	shown []string
+}
+
+func (c *countingStore) Show(n string) ([]byte, error) {
+	c.mu.Lock()
+	c.shown = append(c.shown, n)
+	c.mu.Unlock()
+	time.Sleep(time.Millisecond)
+	return c.fakeStore.Show(n)
+}
+
+func TestBuildPlanParallelMatchesSerialAndSkipsOwned(t *testing.T) {
+	st := messyStore()
+	for i := 0; i < 250; i++ {
+		st.entries[fmt.Sprintf("apps/item-%d-x", i)] = fmt.Sprintf("pw%d\n", i%200)
+	}
+	c := &countingStore{fakeStore: st}
+	var prog bytes.Buffer
+	got, err := BuildPlanProgress(c, "bob", &prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// serial reference
+	want := serialPlan(t, st, "bob")
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("parallel plan differs from the serial plan")
+	}
+	for _, n := range c.shown {
+		if strings.HasPrefix(n, "joplin/") || strings.HasPrefix(n, "me/") {
+			t.Fatalf("decrypted an entry decided by its name: %s", n)
+		}
+	}
+	if !strings.Contains(prog.String(), "read 100/") || !strings.Contains(prog.String(), "read 200/") {
+		t.Fatalf("progress: %q", prog.String())
+	}
+}
+
+// serialPlan is BuildPlan with a single worker.
+func serialPlan(t *testing.T, s Store, user string) []Row {
+	t.Helper()
+	defer func(n int) { planWorkers = n }(planWorkers)
+	planWorkers = 1
+	rows, err := BuildPlan(s, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
 }
