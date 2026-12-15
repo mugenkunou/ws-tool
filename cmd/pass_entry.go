@@ -56,7 +56,10 @@ func passGet(args []string, globals globalFlags, stdout, stderr io.Writer) int {
 	switch {
 	case *meta:
 		if e.Legacy {
-			return passFail(stderr, globals, pass.ErrLegacy)
+			for _, k := range e.Keys() {
+				fmt.Fprintln(stdout, k)
+			}
+			return 0
 		}
 		for _, m := range e.Meta {
 			fmt.Fprintf(stdout, "%s: %s\n", m.Key, m.Value)

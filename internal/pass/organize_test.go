@@ -97,9 +97,9 @@ func TestBuildPlanActions(t *testing.T) {
 		"joplin/token":             {ActKeep, "joplin/token"},
 		"svc/github-main/token":    {ActKeep, "svc/github-main/token"},
 		"svc/Jira-Main/Password-2": {ActMv, "svc/jira-main/password"},
-		"svc/jira-main/api-key":    {ActConvert, "svc/jira-main/api-key"},
-		"svc/foo-bar/legacy":       {ActReview, "svc/foo-bar/legacy"},
-		"ai-keys/openai":           {ActConvert, "svc/ai-keys-default/openai"},
+		"svc/jira-main/api-key":    {ActKeep, "svc/jira-main/api-key"},
+		"svc/foo-bar/legacy":       {ActKeep, "svc/foo-bar/legacy"},
+		"ai-keys/openai":           {ActMv, "svc/ai-keys-default/openai"},
 		"server/10.1.2.3":          {ActReview, "server/10.1.2.3"},
 		"zoho/mail":                {ActReview, "me/zoho/mail"},
 		"mystery/thing":            {ActReview, "mystery/thing"},
@@ -120,8 +120,10 @@ func TestBuildPlanActions(t *testing.T) {
 	if m["apps/crm"].Action != ActMv || m["pitstop/db"].Action != ActMv {
 		t.Errorf("service folders should propose mv: %+v %+v", m["apps/crm"], m["pitstop/db"])
 	}
-	if !strings.Contains(m["svc/foo-bar/legacy"].Why, "user, ") && !strings.Contains(m["svc/foo-bar/legacy"].Why, "USER, NOTE") {
-		t.Errorf("legacy review should name keys: %q", m["svc/foo-bar/legacy"].Why)
+	for _, r := range rows {
+		if r.Action == ActConvert {
+			t.Errorf("plan must never propose convert: %+v", r)
+		}
 	}
 	// planning changes nothing
 	if len(s.calls) != 0 {
@@ -243,6 +245,9 @@ func TestApplyRunsRowsAndSkipsReviewKeep(t *testing.T) {
 	done, err := Apply(s, rows, &out)
 	if err != nil || len(done) != 4 {
 		t.Fatalf("err=%v done=%d", err, len(done))
+	}
+	if !strings.Contains(out.String(), "warning: convert rewrites the entry") {
+		t.Fatalf("no convert warning: %s", out.String())
 	}
 	if !strings.Contains(out.String(), "git -C /store reset --hard abc123") {
 		t.Fatalf("no rollback point: %s", out.String())

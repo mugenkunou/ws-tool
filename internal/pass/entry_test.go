@@ -91,13 +91,31 @@ func TestParseEntry(t *testing.T) {
 	if !l.Legacy {
 		t.Fatal("legacy not detected")
 	}
-	if p, _ := l.Primary(); p != "pw" {
-		t.Fatalf("legacy primary order: %q", p)
+	if _, err := l.Primary(); err != ErrLegacy {
+		t.Fatalf("multi-value must not guess a secret: %v", err)
+	}
+	if l.Mixed {
+		t.Fatal("pure KEY=value entry is not mixed")
+	}
+	if p, err := ParseEntry("USER=ada\n").Primary(); err != nil || p != "ada" {
+		t.Fatalf("single KEY=value compat: %q %v", p, err)
+	}
+	if !ParseEntry("secret\n\nURL: x\nTOKEN=t\n").Mixed || !ParseEntry("USER=a\nnote: b\n").Mixed || !ParseEntry("pw\nUSER=a\n").Mixed {
+		t.Fatal("mixed forms not detected")
+	}
+	if e := ParseEntry("pw\n\nUser: ada\n"); e.Mixed {
+		t.Fatal("form (a) flagged mixed")
+	}
+	if v, ok := ParseEntry("pw\n\nuser: ada\n").Field("User"); !ok || v != "ada" {
+		t.Fatal("key: value field is case-insensitive")
+	}
+	if _, ok := l.Field("user"); ok {
+		t.Fatal("KEY= fields match exactly")
 	}
 	if v, _ := l.Field("USER"); v != "ada" {
 		t.Fatal("legacy field")
 	}
-	if _, err := ParseEntry("USER=ada\n").Primary(); err != ErrLegacy {
+	if _, err := ParseEntry("A=1\nB=2\n").Primary(); err != ErrLegacy {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -145,7 +163,7 @@ func TestAuditConvention(t *testing.T) {
 	root := t.TempDir()
 	for _, f := range []string{
 		"svc/db-prod/password", "svc/db-prod/password-2", "svc/Bad_One/token", "svc/ok-prod/token",
-		"me/bank", "docker-credential-helpers/x/y", "git/github.com", "web/site", "web/other", "top",
+		"me/bank", "docker-credential-helpers/x/y", "git/github.com", "web/site", "web/multi", "web/other", "top",
 	} {
 		p := filepath.Join(root, f+".gpg")
 		os.MkdirAll(filepath.Dir(p), 0o755)
@@ -155,6 +173,9 @@ func TestAuditConvention(t *testing.T) {
 	show := func(e string) (Entry, error) {
 		shown[e]++
 		if e == "web/site" {
+			return ParseEntry("TOPSECRETVALUE\nUSER=a\n"), nil
+		}
+		if e == "web/multi" {
 			return ParseEntry("PASSWORD=TOPSECRETVALUE\nUSER=a\n"), nil
 		}
 		return ParseEntry("plain\n"), nil
@@ -168,12 +189,15 @@ func TestAuditConvention(t *testing.T) {
 		}
 	}
 	for _, w := range []string{
-		"counter-suffix svc/db-prod/password-2", "bad-name svc/Bad_One/token", "legacy-format web/site",
+		"counter-suffix svc/db-prod/password-2", "bad-name svc/Bad_One/token", "mixed-format web/site",
 		"duplicate svc/db-prod/password", "duplicate svc/db-prod/password-2", "unmanaged-folder web", "unmanaged-folder top",
 	} {
 		if !have[w] {
 			t.Errorf("missing %q in %+v", w, got)
 		}
+	}
+	if have["mixed-format web/multi"] || have["legacy-format web/multi"] {
+		t.Error("form (b) entry is not a finding")
 	}
 	if have["unmanaged-folder git"] || have["unmanaged-folder me"] {
 		t.Error("git/ and me/ are not unmanaged findings")

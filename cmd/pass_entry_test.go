@@ -97,15 +97,22 @@ func TestPassGet(t *testing.T) {
 		t.Fatalf("missing field: %d %q", code, errOut)
 	}
 	// Legacy entries.
-	if _, out, _ = passRun(t, "", "pass", "get", "svc/old-prod/password"); out != secretValue+"\n" {
-		t.Fatalf("legacy default: %q", out)
+	code, _, errOut := passRun(t, "", "pass", "get", "svc/old-prod/password")
+	if code == 0 || !strings.Contains(errOut, "multi-value entry: use --field KEY") || strings.Contains(errOut, secretValue) {
+		t.Fatalf("multi-value default: %d %q", code, errOut)
+	}
+	if _, out, _ = passRun(t, "", "pass", "get", "svc/old-prod/password", "--field", "PASSWORD"); out != secretValue+"\n" {
+		t.Fatalf("multi-value field: %q", out)
+	}
+	if _, out, _ = passRun(t, "", "pass", "get", "svc/old-prod/password", "--meta"); out != "USER\nPASSWORD\n" {
+		t.Fatalf("multi-value meta lists keys only: %q", out)
 	}
 	if _, out, _ = passRun(t, "", "pass", "get", "svc/old-prod/password", "--field", "USER"); out != "ada\n" {
 		t.Fatalf("legacy field: %q", out)
 	}
-	code, _, errOut := passRun(t, "", "pass", "get", "svc/old-prod/other")
-	if code == 0 || !strings.Contains(errOut, "legacy format, run ws pass audit") {
-		t.Fatalf("legacy with no default: %d %q", code, errOut)
+	code, _, errOut = passRun(t, "", "pass", "get", "svc/old-prod/other")
+	if code == 0 || !strings.Contains(errOut, "multi-value entry: use --field KEY") {
+		t.Fatalf("multi-value with no field: %d %q", code, errOut)
 	}
 	// Folders.
 	for _, p := range []string{"me/bank", "docker-credential-helpers/x/y", "../x", "-r"} {
@@ -201,10 +208,10 @@ func TestPassAuditConventionFindings(t *testing.T) {
 	s.entry(t, "svc/ok-prod/token", "s\n\nurl: u\n")
 	s.entry(t, "svc/ok-prod/token-2", "s\n")
 	s.entry(t, "svc/Bad/token", "s\n")
-	s.entry(t, "old/site", "USER=a\nPASSWORD="+secretValue+"\n")
+	s.entry(t, "old/site", secretValue+"\nUSER=a\n")
 	s.entry(t, "me/bank", "humansecret\n")
 	_, out, _ := passRun(t, "", "pass", "audit", "--no-color")
-	for _, want := range []string{"svc/ok-prod/token-2", "svc/Bad/token", "old/site  multi-value KEY=value", "[warn] old  outside svc/", "same name as"} {
+	for _, want := range []string{"svc/ok-prod/token-2", "svc/Bad/token", "old/site  mixes the two forms", "[warn] old  outside svc/", "same name as"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("audit lacks %q:\n%s", want, out)
 		}

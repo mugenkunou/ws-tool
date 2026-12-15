@@ -98,6 +98,7 @@ Write without asking what records a fact or an answer: a WISDOM.md bullet, a con
 - a setting outside ~/Workspace, such as permission rules
 - moving or deleting a file
 - renaming, moving or reorganizing pass entries, including `ws pass organize --apply`
+- converting a pass entry between its single-secret and `KEY=value` forms (it changes what scripts read)
 
 The rules of a built-in skill (workspace-write, workspace-run) are read-only here: ws installs and updates them. A fix to those rules, as opposed to a fact about the user's systems, is not edited in place. Write it as a suggestion in the ws repo's backlog, `docs/backlog.md` (here `experiments/ws-tool/docs/backlog.md`), for the user to review; it ships in a later ws release. Facts about the user's systems still go to WISDOM.md, configs and scripts as above.
 

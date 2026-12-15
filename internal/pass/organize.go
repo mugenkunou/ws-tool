@@ -224,9 +224,7 @@ var planWorkers = 8
 const progressEvery = 100
 
 type entryInfo struct {
-	hash   string
-	legacy bool
-	keys   []string
+	hash string
 }
 
 // needsRead says whether an entry must be decrypted to be planned. Tool-owned
@@ -239,7 +237,7 @@ func needsRead(n string) bool {
 }
 
 // readInfos decrypts the entries in names with a bounded worker pool and keeps
-// only the structural facts (legacy flag, key names, hash). Results do not depend
+// only a content hash. Results do not depend
 // on the order the workers finish. progress (may be nil) gets "read N/M entries".
 func readInfos(s Store, names []string, progress io.Writer) map[string]entryInfo {
 	var todo []string
@@ -263,8 +261,7 @@ func readInfos(s Store, names []string, progress io.Writer) map[string]entryInfo
 					results <- result{name: n} // undecryptable or empty: judged by name only
 					continue
 				}
-				keys, legacy := LegacyKeys(b)
-				results <- result{n, entryInfo{hashOf(b), legacy, keys}, true}
+				results <- result{n, entryInfo{hashOf(b)}, true}
 			}
 		}()
 	}
@@ -289,7 +286,7 @@ func readInfos(s Store, names []string, progress io.Writer) map[string]entryInfo
 
 // BuildPlan reads the store through pass (names, plus an in-memory structural
 // look at each entry) and proposes rows. It changes nothing and keeps no secret
-// text: only the legacy flag, the legacy key names and a content hash.
+// text: only a content hash.
 func BuildPlan(s Store, user string) ([]Row, error) { return BuildPlanProgress(s, user, nil) }
 
 // BuildPlanProgress is BuildPlan with a progress line on w every 100 entries read.
@@ -332,8 +329,7 @@ func BuildPlanProgress(s Store, user string, progress io.Writer) ([]Row, error) 
 			if cleanPath(n, user) {
 				final = n
 			} else {
-				in := infos[n]
-				r := classify(n, user, in.legacy, in.keys, exists, map[string]string{})
+				r := classify(n, user, exists, map[string]string{})
 				if (r.Action == ActMv || r.Action == ActConvert) && Conformant(r.To) {
 					final = r.To
 				}
@@ -373,8 +369,7 @@ func BuildPlanProgress(s Store, user string, progress io.Writer) ([]Row, error) 
 			rowOf[n] = len(rows) - 1
 			continue
 		}
-		in := infos[n]
-		r := classify(n, user, in.legacy, in.keys, exists, claimed)
+		r := classify(n, user, exists, claimed)
 		if noKeeper[n] && r.Action != ActReview {
 			r = Row{ActReview, n, n, "identical content to another entry, and no entry of the group has a name that can be made conformant", nil}
 		}
@@ -419,7 +414,7 @@ func ruleFor(name string) FolderRule {
 	return FolderRule{Kind: -1}
 }
 
-func classify(n, user string, legacy bool, keys []string, exists map[string]bool, claimed map[string]string) Row {
+func classify(n, user string, exists map[string]bool, claimed map[string]string) Row {
 	segs := strings.Split(n, "/")
 	review := func(to, why string) Row {
 		if to == "" {
@@ -427,19 +422,7 @@ func classify(n, user string, legacy bool, keys []string, exists map[string]bool
 		}
 		return Row{ActReview, n, to, why, nil}
 	}
-	secretKnown := func() bool {
-		for _, want := range SecretKeyPriority {
-			for _, k := range keys {
-				if k == want {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	noSecretWhy := "legacy KEY=value without a recognised secret key (keys: " + strings.Join(keys, ", ") + ")"
-
-	// finish picks mv / convert / keep for an agent-tree target.
+	// finish picks mv / keep (content is never judged: convert is only ever written by hand) for an agent-tree target.
 	finish := func(target, why string) Row {
 		if target != n && exists[target] {
 			return review(target, "target exists already")
@@ -447,15 +430,8 @@ func classify(n, user string, legacy bool, keys []string, exists map[string]bool
 		if from, taken := claimed[target]; taken && from != n {
 			return review(target, "same target as "+from+" with different content")
 		}
-		if legacy && !secretKnown() {
-			return review(target, noSecretWhy)
-		}
 		claimed[target] = n
 		switch {
-		case legacy && target != n:
-			return Row{ActConvert, n, target, why + "; legacy KEY=value to the new format", nil}
-		case legacy:
-			return Row{ActConvert, n, n, "legacy KEY=value to the new format", nil}
 		case target != n:
 			return Row{ActMv, n, target, why, nil}
 		}
@@ -722,6 +698,9 @@ func Apply(s Store, rows []Row, out io.Writer) ([]Row, error) {
 
 	var done []Row
 	for _, r := range todo {
+		if r.Action == ActConvert {
+			fmt.Fprintln(out, "warning: convert rewrites the entry: scripts that read KEY= lines will stop working; run ws pass organize --fix-readers cannot fix that")
+		}
 		if err := applyRow(s, r, keptNow(todo, r)); err != nil {
 			return done, fmt.Errorf("%s %s: %w (stopped; %d row(s) done)", r.Action, r.From, err, len(done))
 		}
@@ -775,7 +754,7 @@ func applyRow(s Store, r Row, kept string) error {
 		}
 		conv, ok := ConvertLegacy(b)
 		if !ok {
-			return fmt.Errorf("no recognised secret key; make it a review row")
+			return fmt.Errorf("no recognised secret key; convert needs one of %s", strings.Join(SecretKeyPriority, ", "))
 		}
 		if r.To != r.From {
 			if err := s.Mv(r.From, r.To); err != nil {

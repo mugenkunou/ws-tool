@@ -61,11 +61,15 @@ Symlinks point into ~/Workspace from system paths. Create none inside it.
 `ws pass` is a thin wrapper around the real `pass`. It is optional: use it when `command -v ws` finds it (it does wherever these skills are installed), otherwise run raw `pass` under the same convention. Never stop, ask or install anything for it.
 
 - The agent-managed tree is `svc/`. An entry is `svc/<system>-<instance>/<name>`, each segment lowercase `[a-z0-9-]`. `<name>` is a purpose: `password`, `token`, `api-key`, `cookie`, `kubeconfig`, `totp-seed`. No IPs, user names, counters (`-1`, `-2`), `.gpg` or uppercase in a name.
-- Content: line 1 is the secret and nothing else, then a blank line, then `key: value` metadata lines (usernames, URLs, expiry, notes). Never a multi-line `KEY=value` entry: that is legacy, `ws pass audit` flags it and `ws pass organize` converts it.
+- Content has two forms. Never mix them in one entry.
+  - (a) Single secret, the default: line 1 is the secret and nothing else, then a blank line, then `key: value` metadata lines (usernames, URLs, expiry, notes).
+  - (b) Multi-value: every non-blank line is `KEY=value` with an UPPER_CASE key, and there is no line-1 secret. Use it only when a script reads several named secrets that belong together from one entry (`USERNAME=`/`PASSWORD=`, `REFRESH_TOKEN=`/`CLIENT_SECRET=`, `PRIVATE_KEY=`).
+  - When extending an existing entry, keep its form. Converting between forms rewrites what scripts read: update every reader in the same change, and get the user's go first.
+  - `ws pass audit` flags only mixed entries. `ws pass organize` never converts a form.
 - `me/` is the human's folder. Never read, list, write or mention a value from it. `docker-credential-helpers/` and other tool folders are never touched.
 - Before creating an entry, run `ws pass find <words>` (names only). Reuse what exists, or `ws pass put --update` it; never create a near-duplicate.
 - Create with `printf '%s' "$secret" | ws pass put svc/x-y/name --meta user=alice`. The agent never sees the secret: put it where the user's own command takes the value on stdin (a `!` command), or where a script reads it from the system.
-- Scripts read with `ws pass get <path>` (line 1) and `ws pass get <path> --field user` (a metadata value); `--meta` prints the metadata only. They use these, not their own `pass show | head/grep` parsing ([script-contract.md](script-contract.md) gives the fallback).
+- Scripts read form (a) with `ws pass get <path>` (line 1) and `ws pass get <path> --field user` (a metadata value); `--meta` prints the metadata only. They read form (b) with `ws pass get <path> --field KEY`. They use these, not their own `pass show | head/grep` parsing ([script-contract.md](script-contract.md) gives the fallback).
 - Renaming or moving an entry includes updating every script that reads it, in the same change: `grep -rn '<path>' ~/Workspace/scripts/`.
 - `ws pass audit` lists entries that break this convention. `ws pass organize` writes a plan file; the human approves the plan, and an agent never runs `ws pass organize --apply` without the user's go.
 

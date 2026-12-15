@@ -11,7 +11,7 @@ How every script in ~/Workspace/scripts looks and behaves. Paths and secrets are
 - A bash script starts with `set -euo pipefail`, then sources `lib/common.sh` and `lib/<system>.sh`.
 - Nouns are positional (ZONES NAME TYPE VALUE), and options are flags.
 - The default output is a table for humans. `--json` prints one JSON object per line for agents.
-- A script reads pass with `ws pass get <path>` (the secret) and `ws pass get <path> --field user` (a metadata value), never its own parsing. A lib helper wraps this once, with the fallback for a machine without ws: `ws pass get "$entry"` when `command -v ws` finds it, else `pass show "$entry" | sed -n 1p` (`sed`, not `head`: see the pipefail pitfall below), and `pass show "$entry" | sed -n 's/^user: //p'` for a field. Entry layout is in write-rules.md under "pass".
+- A script reads pass with `ws pass get <path>` (the secret) and `ws pass get <path> --field user` (a metadata value), never its own parsing. A lib helper wraps this once, with the fallback for a machine without ws: `ws pass get "$entry"` when `command -v ws` finds it, else `pass show "$entry" | sed -n 1p` (`sed`, not `head`: see the pipefail pitfall below), and `pass show "$entry" | sed -n 's/^user: //p'` for a field. A multi-value entry (`KEY=value` lines) is read with `ws pass get "$entry" --field KEY`, fallback `pass show "$entry" | sed -n 's/^KEY=//p;q'`. Entry layout is in write-rules.md under "pass".
 - The header lists the pass entries the script reads, by path only: `Pass: svc/dns-prod/api-key`.
 - Output the user keeps (results, reports, downloads) goes to a directory given with `--out DIR`, required when there is such output. It is never written to `$WS_TMPD`, which the EXIT trap removes.
 

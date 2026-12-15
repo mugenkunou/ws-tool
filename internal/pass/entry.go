@@ -37,6 +37,7 @@ var (
 	ipDotRe   = regexp.MustCompile(`(?:^|[^0-9])((?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:$|[^0-9])`)
 	ipDashRe  = regexp.MustCompile(`(?:^|[^0-9])((?:[0-9]{1,3}-){3}[0-9]{1,3})(?:$|[^0-9])`)
 	ansiRe    = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
+	upperKVRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]*=`)
 	legacyRe  = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=`)
 )
 
@@ -293,8 +294,9 @@ type MetaLine struct{ Key, Value string }
 type Entry struct {
 	Secret string     // line 1 (convention entries)
 	Meta   []MetaLine // metadata lines, in order
-	Legacy bool       // multi-value KEY=value entry
-	Fields []MetaLine // KEY=value pairs of a legacy entry
+	Legacy bool       // multi-value form: KEY=value lines, no separate secret
+	Mixed  bool       // mixes the two forms (a secret or key: lines beside KEY=value lines)
+	Fields []MetaLine // KEY=value pairs of a multi-value entry
 }
 
 // ParseEntry splits entry text. A text whose first line is KEY=value (an
@@ -307,6 +309,8 @@ func ParseEntry(text string) Entry {
 		for _, l := range lines {
 			if k, v, ok := strings.Cut(l, "="); ok && legacyRe.MatchString(l) {
 				e.Fields = append(e.Fields, MetaLine{k, v})
+			} else if strings.TrimSpace(l) != "" {
+				e.Mixed = true
 			}
 		}
 		return e
@@ -314,6 +318,10 @@ func ParseEntry(text string) Entry {
 	e := Entry{Secret: first}
 	for _, l := range lines[1:] {
 		if l == "" {
+			continue
+		}
+		if upperKVRe.MatchString(l) {
+			e.Mixed = true
 			continue
 		}
 		k, v, ok := strings.Cut(l, ":")
@@ -336,19 +344,18 @@ func legacyKey(k string) bool {
 	return false
 }
 
-// legacyDefaults is the order get tries for a legacy entry with no --field.
-var legacyDefaults = []string{"PASSWORD", "TOKEN", "SECRET", "KEY", "api_key"}
+// ErrLegacy is the error for a multi-value entry read without a field.
+var ErrLegacy = errors.New("multi-value entry: use --field KEY")
 
-// ErrLegacy is the error for a legacy entry read without a usable field.
-var ErrLegacy = errors.New("legacy format, run ws pass audit")
-
-// Field is the value of the metadata key (or, for a legacy entry, the KEY).
+// Field is the value of a key: the metadata key (case-insensitive) of a
+// convention entry, or the exact KEY of a multi-value entry.
 func (e Entry) Field(key string) (string, bool) {
-	list := e.Meta
-	if e.Legacy {
-		list = e.Fields
+	for _, m := range e.Meta {
+		if strings.EqualFold(m.Key, key) {
+			return m.Value, true
+		}
 	}
-	for _, m := range list {
+	for _, m := range e.Fields {
 		if m.Key == key {
 			return m.Value, true
 		}
@@ -356,16 +363,24 @@ func (e Entry) Field(key string) (string, bool) {
 	return "", false
 }
 
-// Primary is what a plain `get` prints: line 1, or for a legacy entry the
-// value of the first of PASSWORD, TOKEN, SECRET, KEY, api_key.
+// Keys lists the key names of a multi-value entry (never the values).
+func (e Entry) Keys() []string {
+	var ks []string
+	for _, m := range e.Fields {
+		ks = append(ks, m.Key)
+	}
+	return ks
+}
+
+// Primary is what a plain `get` prints: line 1. A multi-value entry has no
+// separate secret: it is guessed never, except that a single KEY=value line
+// is printed (compatibility).
 func (e Entry) Primary() (string, error) {
 	if !e.Legacy {
 		return e.Secret, nil
 	}
-	for _, k := range legacyDefaults {
-		if v, ok := e.Field(k); ok {
-			return v, nil
-		}
+	if len(e.Fields) == 1 {
+		return e.Fields[0].Value, nil
 	}
 	return "", ErrLegacy
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // ConventionFinding is one finding of the entry convention. Code is one of
-// bad-name, ip-in-name, counter-suffix, legacy-format, duplicate,
+// bad-name, ip-in-name, counter-suffix, mixed-format, duplicate,
 // unmanaged-folder. A finding never holds entry text.
 type ConventionFinding struct {
 	Entry   string `json:"entry"`
@@ -42,7 +42,7 @@ func storeEntryNames(root string) []string {
 
 // AuditConvention checks the store against the entry convention. me/ and
 // docker-credential-helpers/ are never reported. Names come from file names;
-// the legacy-format check runs `pass show` on the entries outside git/ and
+// the mixed-format check runs `pass show` on the entries outside git/ and
 // looks at structure only. A failing `pass show` is skipped without a message.
 func AuditConvention(storePath string) []ConventionFinding {
 	return auditConvention(storePath, Show)
@@ -75,9 +75,9 @@ func auditConvention(storePath string, show func(string) (Entry, error)) []Conve
 		if top == CredentialRoot {
 			continue
 		}
-		if ent, err := show(e); err == nil && ent.Legacy {
-			out = append(out, ConventionFinding{Entry: e, Code: "legacy-format",
-				Message: "multi-value KEY=value entry: put the secret on line 1, a blank line, then `key: value` lines"})
+		if ent, err := show(e); err == nil && ent.Mixed {
+			out = append(out, ConventionFinding{Entry: e, Code: "mixed-format",
+				Message: "mixes the two forms: use either secret, blank line, `key: value` lines, or only KEY=value lines"})
 		}
 	}
 	var keys []string

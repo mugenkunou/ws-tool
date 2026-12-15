@@ -72,7 +72,7 @@ func TestPassOrganizePlanApplyFixReaders(t *testing.T) {
 	}
 	b, _ := os.ReadFile(plan)
 	text := string(b)
-	for _, w := range []string{"convert\tapps/crm\tsvc/apps-default/crm", "dedupe\tapps/crm-copy\tsvc/apps-default/crm", "review\tzoho/mail\tme/zoho/mail", "# readers: scripts/x.sh:1"} {
+	for _, w := range []string{"mv\tapps/crm\tsvc/apps-default/crm", "dedupe\tapps/crm-copy\tsvc/apps-default/crm", "review\tzoho/mail\tme/zoho/mail", "# readers: scripts/x.sh:1"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("plan lacks %q:\n%s", w, text)
 		}
@@ -86,6 +86,7 @@ func TestPassOrganizePlanApplyFixReaders(t *testing.T) {
 
 	// user edit: send zoho/mail to me/
 	text = strings.Replace(text, "review\tzoho/mail", "to-me\tzoho/mail", 1)
+	text = strings.Replace(text, "mv\tapps/crm\t", "convert\tapps/crm\t", 1) // convert only by hand
 	_ = os.WriteFile(plan, []byte(text), 0o600)
 
 	// dirty tree refuses
@@ -99,7 +100,7 @@ func TestPassOrganizePlanApplyFixReaders(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("apply: %d %s %s", code, out, errs)
 	}
-	if !strings.Contains(out, "reset --hard") || !strings.Contains(out, "sed -i") {
+	if !strings.Contains(out, "reset --hard") || !strings.Contains(out, "sed -i") || !strings.Contains(out, "warning: convert rewrites the entry") {
 		t.Fatalf("out: %s", out)
 	}
 	if strings.Contains(out+errs, "SECRETPW") {

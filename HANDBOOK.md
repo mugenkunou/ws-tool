@@ -2913,7 +2913,7 @@ copy).
 ws pass audit [--json]
 ```
 
-Inspects the store. It reads file names and sizes, except for the legacy-format check below,
+Inspects the store. It reads file names and sizes, except for the mixed-format check below,
 which runs `pass show` and looks at the structure of the text only (no finding, log or error
 ever holds entry text). It reports: the store is not initialized, not git-backed, has no
 remote, or is empty; each entry under `git/` whose file is under 450 bytes, which likely holds
@@ -2936,7 +2936,7 @@ Convention findings, each with a `code`:
 | `bad-name` | under `svc/`: not `svc/<system>-<instance>/<name>`, a segment with uppercase, spaces, `.gpg` or characters outside `[a-z0-9-]`, a leading or trailing `-`, or the OS user name |
 | `ip-in-name` | a segment embeds an IPv4 address (dotted or dashed) |
 | `counter-suffix` | the `<name>` ends in `-1`, `-2`, … |
-| `legacy-format` | a multi-value `KEY=value` entry (needs `pass show`; entries under `git/` are not decrypted) |
+| `mixed-format` | an entry that mixes the two forms: line 1 is a bare secret and later lines are `KEY=value`, or `KEY=value` lines interleaved with `key: value` lines (needs `pass show`; entries under `git/` are not decrypted). A pure multi-value entry is not a finding |
 | `duplicate` | two entries in one `svc/<system>-<instance>/` whose names are equal once case and counters are ignored |
 | `unmanaged-folder` | a top-level folder outside `svc/`, `me/`, `git/` and `docker-credential-helpers/`; listed once |
 
@@ -2956,9 +2956,15 @@ lowercase `[a-z0-9-]` with no leading or trailing `-`. The `<name>` is a purpose
 or the OS user name, does not end in a counter (`-1`, `-2`), and does not contain `.gpg`,
 uppercase or spaces.
 
-Entry content: line 1 is the secret and nothing else. Then a blank line, then zero or more
-`key: value` lines (key `[a-z0-9_-]+`). A legacy entry with several `KEY=value` lines is a
-`legacy-format` finding; `get` still reads it.
+Entry content has one of two valid forms:
+
+- (a) Single-secret form (what `put` writes): line 1 is the secret and nothing else. Then a
+  blank line, then zero or more `key: value` lines (key `[a-z0-9_-]+`).
+- (b) Multi-value form: every non-blank line is `KEY=value` with an UPPER_CASE key, and there
+  is no separate line-1 secret. Use it when scripts read named lines (`USERNAME=`/`PASSWORD=`,
+  `REFRESH_TOKEN=`/`CLIENT_SECRET=`). It is not a finding, and `organize` never rewrites it.
+
+An entry that mixes the two forms is a `mixed-format` finding.
 
 Folders: `me/` is the human-only folder; get, put, find and audit never read, list, write or
 report it, and refuse when asked. `docker-credential-helpers/` is owned by the credential
@@ -2978,12 +2984,12 @@ Prints to stdout with no decoration, so `$(ws pass get svc/grafana-prod/token)` 
 | Flag | Does |
 | --- | --- |
 | (none) | line 1, the secret |
-| `--field <key>` | the value of that metadata line |
+| `--field <key>` | the value of that line: a `key: value` line (key matched case-insensitively) or a `KEY=value` line (matched exactly) |
 | `--meta` | the metadata lines, never the secret |
 
-A legacy `KEY=value` entry: `--field KEY` works on it; with no flag, `get` prints the first of
-`PASSWORD`, `TOKEN`, `SECRET`, `KEY`, `api_key`, else exits 1 with "legacy format, run ws
-pass audit". `--meta` on a legacy entry exits 1 the same way (its lines are secrets).
+A multi-value (form (b)) entry has no secret to guess: with no flag, `get` exits 1 with
+"multi-value entry: use --field KEY", except that an entry with exactly one `KEY=value` line
+prints that value. `--meta` on it lists the KEY names only, never the values.
 
 Exit: 0, 1 (refused path, no such entry or field, decrypt failed).
 
@@ -3039,8 +3045,9 @@ Turns the existing store into the entry convention, in two steps that never over
 plan as a tab-separated file (`action`, `from`, `to`, `why`) to `--plan <file>`, or to stdout.
 The file must not exist yet. The only look inside an entry is an in-memory `pass show`, run by 8 workers in parallel
 (row order stays the same), that
-records whether it is legacy `KEY=value`, which keys it has, and a hash; no secret text is
-kept or printed. Tool-owned and `me/` entries are not decrypted. A progress line
+records a content hash (to find duplicates); no secret text is kept or printed. Entry content
+never decides an action: a multi-value entry gets `keep`, or its normal `mv`, and its content
+is untouched. Tool-owned and `me/` entries are not decrypted. A progress line
 (`read 200/400 entries`) goes to stderr every 100 entries unless `--quiet`. Actions:
 
 | Action | Meaning |
@@ -3048,11 +3055,11 @@ kept or printed. Tool-owned and `me/` entries are not decrypted. A progress line
 | `keep` | tool-owned (`docker-credential-helpers`, `joplin`, `git`) or already conformant |
 | `mv` | rename or move into `svc/<system>-<instance>/<name>` |
 | `to-me` | move under `me/`, the human-only folder |
-| `convert` | rewrite a legacy `KEY=value` entry as secret, blank line, `key: value` lines |
+| `convert` | never planned. Valid only when you write it by hand: rewrites a `KEY=value` entry as secret (by `PASSWORD`, `TOKEN`, `SECRET`, `API_KEY`, `KEY`), blank line, `key: value` lines. Apply prints a warning: scripts that read `KEY=` lines will stop working, and `--fix-readers` cannot fix that |
 | `dedupe` | same content as another entry: remove the duplicate, keep the other. `to` is the kept entry's final path (after its own row has run); the kept entry is the one whose name is, or can be made, conformant (already clean first, then one already under `svc/`, then the shortest). If no entry of the group can get a conformant name, the group gets `review` rows instead |
-| `review` | ambiguous (IP in the name, name collision, no recognised secret key): left in place until you edit the row |
+| `review` | ambiguous (IP in the name, name collision): left in place until you edit the row |
 
-Each `mv`, `to-me` and `convert` row is followed by a `# readers:` comment with the
+Each `mv`, `to-me` and hand-written `convert` row is followed by a `# readers:` comment with the
 `file:line` of every script under `scripts/` and `configs/` that names the old path. The
 folder heuristics are one table, `FolderRules` in `internal/pass/organize.go`.
 
