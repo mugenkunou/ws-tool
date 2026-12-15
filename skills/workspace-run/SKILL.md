@@ -25,7 +25,7 @@ For the systems the goal names (the matched row names its system), read:
 - `configs/<system>-*/`: where things are, and facts only the user knows
 - `references/zoho-glossary.md` for abbreviations, `experiments/` for bigger scripts, `notes/` (read only; skip `notes/.obsidian/`)
 
-Listing pass entry names (`pass ls svc/`) is fine; reading their values is not.
+Listing pass entry names (`ws pass find <words>`, or `pass ls svc/` when ws is absent) is fine; reading their values is not. `me/` is the user's: never list or mention it.
 
 Without a matched row, find the system from the filename prefixes. When the goal names no system, grep the script headers and WISDOM.md for the user's words. Grep WISDOM.md for the exact error text when the goal is a symptom.
 
@@ -62,7 +62,7 @@ When a recorded decision or the workspace answers a question, don't ask it. Buil
 - Every interactive ssh session a step needs goes through the `agent-tmux` skill, so the user can watch or take over the same terminal and the session is recorded. Use it only when both hold: the `agent-tmux` skill is in your skill list, and `command -v agent-tmux` finds the binary. Check once in the recon, and say in the ask which way the run goes. When either is missing, run plain `ssh` as a human would and carry on; never stop, ask, or install anything for it. A one-shot remote command a script already wraps (`ssh host cmd`, a `<system>-*` script) stays as it is. Name the session after the task and target, and keep its name in `steps.md`.
 - A step over many targets runs as one call, in the background when it can take minutes. Don't loop over targets one call at a time in the foreground.
 - When a block the task needs does not exist, build it without asking, unless step 4 says to propose it first: follow workspace-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
-- You never read a secret value yourself: no pass entries, no cookie files, no token in a command line or a log. An API call that needs a login goes through a script.
+- You never read a secret value yourself: no pass entries, no cookie files, no token in a command line or a log, and nothing from `me/`. Never run `ws pass organize --apply` without the user's go. An API call that needs a login goes through a script.
 - Keep short notes in `$WS_SCRATCH/<task>.<yyyy-mm>/steps.md` as you go (create the folder with `ws scratch new <task> --no-shell` when it is missing): what you ran, what you found, what you chose, and what cost a round trip or a retry: a question the recon missed, a call that was blocked or timed out, a read that found nothing, a call repeated for the same answer. No secret values.
 - Output the user asked to keep, including a "temp file" in their words, goes in `$WS_SCRATCH/<task>.<yyyy-mm>/`, never `$WS_TMPD`, which is removed when the script exits. Don't ask about it.
 
@@ -97,6 +97,7 @@ Write without asking what records a fact or an answer: a WISDOM.md bullet, a con
 - a change to a decision already recorded
 - a setting outside ~/Workspace, such as permission rules
 - moving or deleting a file
+- renaming, moving or reorganizing pass entries, including `ws pass organize --apply`
 
 The rules of a built-in skill (workspace-write, workspace-run) are read-only here: ws installs and updates them. A fix to those rules, as opposed to a fact about the user's systems, is not edited in place. Write it as a suggestion in the ws repo's backlog, `docs/backlog.md` (here `experiments/ws-tool/docs/backlog.md`), for the user to review; it ships in a later ws release. Facts about the user's systems still go to WISDOM.md, configs and scripts as above.
 

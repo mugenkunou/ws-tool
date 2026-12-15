@@ -655,6 +655,8 @@ prints help.
 | `log` | recent output of a job | cron |
 | `scan`, `install`, `uninstall` | which skills each tool has; link a skill into one tool; remove that link | skill |
 | `eject` | copy a built-in into the workspace; from then on it is yours | skill |
+| `get`, `put`, `find` | print one secret from its path; write one secret from stdin under `svc/`; search entry names (nothing decrypted) | pass |
+| `organize` | plan, then apply, the move of the store into the entry convention | pass |
 
 `completion bash|zsh|fish` names a shell, not a verb. It is the one exception to the
 glossary. `ws session` has no verbs of its own: the words after it are agent-tmux's
@@ -719,6 +721,10 @@ ws secret unskip <dir…>                   RW  scan it again
 ws pass init                              RW  create the pass store (GPG key, git)
 ws pass status                            RO  store, git, remote and credential-helper health
 ws pass audit                             RO  entries with problems
+ws pass get <path> [--field <key>] [--meta]  RO  the secret (line 1), a metadata field, or the metadata
+ws pass put <path> [--meta key=value]… [--update]  RW  write a secret from stdin under svc/
+ws pass find <word…>                      RO  entry names that contain every word
+ws pass organize [--plan <file>] [--apply [--fix-readers]]  RW  plan or apply the move of the store into the convention
 ws pass backup enable [--remote <url>]    RW  set the private remote
 ws pass backup disable                    RW  remove the remote
 ws pass backup status                     RO  remote, ahead/behind, recent commits
@@ -2830,7 +2836,11 @@ belongs to the machine.
 | --- | --- | --- | --- |
 | `ws pass init` | RW | create the store with a GPG key, and turn on git versioning | `.` `i` |
 | `ws pass status` | RO | gpg, pass, store, git, remote, credential helper | Pass screen |
-| `ws pass audit` | RO | problems with the store and its entries | `.` `a` |
+| `ws pass audit` | RO | problems with the store and its entries, and entries off the convention | `.` `a` |
+| `ws pass get <path> [--field <key>] [--meta]` | RO | print the secret, one metadata field, or the metadata | CLI only |
+| `ws pass put <path> [--meta key=value]… [--update]` | RW | write a secret from stdin under `svc/` | CLI only |
+| `ws pass find <word…>` | RO | entry names that contain every word | CLI only |
+| `ws pass organize [--plan <file>] [--apply [--fix-readers]]` | RW | plan or apply the move of the store into the convention | CLI only |
 | `ws pass backup enable [--remote <url>]` | RW | set up the private git backup | `.` `e` |
 | `ws pass backup disable` | RW | stop backing up | `.` `d` |
 | `ws pass backup status` | RO | remote, ahead/behind, recent commits | `.` `s` |
@@ -2903,22 +2913,156 @@ copy).
 ws pass audit [--json]
 ```
 
-Inspects the store without decrypting anything (it reads file names and sizes only). It
-reports: the store is not initialized, not git-backed, has no remote, or is empty; and each
-entry under `git/` whose file is under 450 bytes, which likely holds a token without the
-`username:` line that the credential helper uses.
+Inspects the store. It reads file names and sizes, except for the legacy-format check below,
+which runs `pass show` and looks at the structure of the text only (no finding, log or error
+ever holds entry text). It reports: the store is not initialized, not git-backed, has no
+remote, or is empty; each entry under `git/` whose file is under 450 bytes, which likely holds
+a token without the `username:` line that the credential helper uses; and the entry
+convention findings (see "The entry convention" below). `me/` and `docker-credential-helpers/`
+are never read or reported.
 
 ```text
 $ ws pass audit
 ▲ git/github.com  entry may lack metadata: add `username: <user>` on line 2
+▲ svc/Grafana_Prod/token  "Grafana_Prod" must be lowercase letters, digits and '-', without a leading or trailing '-'
+▲ svc/db-prod/password-2  "password-2" ends in a counter: use one entry per purpose
+▲ web  outside svc/: agents read it but ws pass put will not write it; `ws pass organize` plans the move
 ```
 
-JSON: `pass.audit`. `data.findings`: `[{"entry", "message"}]` (`entry` is empty for store-wide
-findings).
+Convention findings, each with a `code`:
+
+| Code | Meaning |
+| --- | --- |
+| `bad-name` | under `svc/`: not `svc/<system>-<instance>/<name>`, a segment with uppercase, spaces, `.gpg` or characters outside `[a-z0-9-]`, a leading or trailing `-`, or the OS user name |
+| `ip-in-name` | a segment embeds an IPv4 address (dotted or dashed) |
+| `counter-suffix` | the `<name>` ends in `-1`, `-2`, … |
+| `legacy-format` | a multi-value `KEY=value` entry (needs `pass show`; entries under `git/` are not decrypted) |
+| `duplicate` | two entries in one `svc/<system>-<instance>/` whose names are equal once case and counters are ignored |
+| `unmanaged-folder` | a top-level folder outside `svc/`, `me/`, `git/` and `docker-credential-helpers/`; listed once |
+
+JSON: `pass.audit`. `data.findings`: `[{"entry", "message", "code"}]` (`entry` is empty for
+store-wide findings; `code` is present only on convention findings).
 
 Exit: 0 with or without findings.
 
 TUI: `.` `a` (audit) opens the findings as a view; `esc` returns.
+
+#### The entry convention
+
+`ws pass get`, `put`, `find` and the convention findings of `audit` enforce this layout. The
+agent-managed tree is `svc/`; an entry is `svc/<system>-<instance>/<name>`. Each segment is
+lowercase `[a-z0-9-]` with no leading or trailing `-`. The `<name>` is a purpose: `password`,
+`token`, `api-key`, `cookie`, `kubeconfig`, `totp-seed`. A name does not embed an IPv4 address
+or the OS user name, does not end in a counter (`-1`, `-2`), and does not contain `.gpg`,
+uppercase or spaces.
+
+Entry content: line 1 is the secret and nothing else. Then a blank line, then zero or more
+`key: value` lines (key `[a-z0-9_-]+`). A legacy entry with several `KEY=value` lines is a
+`legacy-format` finding; `get` still reads it.
+
+Folders: `me/` is the human-only folder; get, put, find and audit never read, list, write or
+report it, and refuse when asked. `docker-credential-helpers/` is owned by the credential
+helper: `get` refuses it and `audit` ignores it. Every other folder outside `svc/` is
+unmanaged: `get` reads it, `put` refuses to write it. ws only runs `pass` (`show`, `insert`,
+`ls`); it never reads a `.gpg` file or touches a GPG key, and without `pass` it exits 1 with
+"pass not found".
+
+#### `ws pass get`
+
+```text
+ws pass get <path> [--field <key>] [--meta]
+```
+
+Prints to stdout with no decoration, so `$(ws pass get svc/grafana-prod/token)` works.
+
+| Flag | Does |
+| --- | --- |
+| (none) | line 1, the secret |
+| `--field <key>` | the value of that metadata line |
+| `--meta` | the metadata lines, never the secret |
+
+A legacy `KEY=value` entry: `--field KEY` works on it; with no flag, `get` prints the first of
+`PASSWORD`, `TOKEN`, `SECRET`, `KEY`, `api_key`, else exits 1 with "legacy format, run ws
+pass audit". `--meta` on a legacy entry exits 1 the same way (its lines are secrets).
+
+Exit: 0, 1 (refused path, no such entry or field, decrypt failed).
+
+TUI: none. The TUI never shows a secret.
+
+#### `ws pass put`
+
+```text
+ws pass put <path> [--meta key=value]… [--update]
+```
+
+Reads the secret from stdin (first line only, trailing newline removed; empty is refused) and
+writes it with `pass insert -m -f`: the secret, a blank line, then one `key: value` line per
+`--meta`. Metadata is never secret by contract. ws never echoes stdin.
+
+```text
+$ printf %s "$TOKEN" | ws pass put svc/grafana-prod/token --meta url=https://grafana.example.com
+✔ Wrote svc/grafana-prod/token
+```
+
+Refused, exit 1: a path outside `svc/` or under `me/`; a name off the convention (the message
+names each problem); an existing path without `--update` (and `--update` on a missing one); a
+near duplicate, with the existing path printed: another entry in the same
+`svc/<system>-<instance>/` whose name matches once case and counters are ignored, or the same
+`<system>-<instance>/<name>` under a legacy flat path. `--dry-run` runs every check and writes
+nothing.
+
+TUI: none.
+
+#### `ws pass find`
+
+```text
+ws pass find <word…>
+```
+
+Case-insensitive search over entry names (from `pass ls`; nothing is decrypted). Every word must
+match. Prints one path per line, leaving out `me/` and `docker-credential-helpers/`. A word
+that names `me/` is refused.
+
+Exit: 0 with matches; 1 with none (a message on stderr) or on error.
+
+TUI: none.
+
+#### `ws pass organize`
+
+```text
+ws pass organize [--plan <file>] [--apply [--fix-readers]] [--dry-run]
+```
+
+Turns the existing store into the entry convention, in two steps that never overlap.
+
+**Plan** (no `--apply`, read-only). Builds one row per entry from `pass ls`, and writes the
+plan as a tab-separated file (`action`, `from`, `to`, `why`) to `--plan <file>`, or to stdout.
+The file must not exist yet. The only look inside an entry is an in-memory `pass show` that
+records whether it is legacy `KEY=value`, which keys it has, and a hash; no secret text is
+kept or printed. Actions:
+
+| Action | Meaning |
+| --- | --- |
+| `keep` | tool-owned (`docker-credential-helpers`, `joplin`, `git`) or already conformant |
+| `mv` | rename or move into `svc/<system>-<instance>/<name>` |
+| `to-me` | move under `me/`, the human-only folder |
+| `convert` | rewrite a legacy `KEY=value` entry as secret, blank line, `key: value` lines |
+| `dedupe` | same content as another entry: remove the duplicate, keep the other |
+| `review` | ambiguous (IP in the name, name collision, no recognised secret key): left in place until you edit the row |
+
+Each `mv`, `to-me` and `convert` row is followed by a `# readers:` comment with the
+`file:line` of every script under `scripts/` and `configs/` that names the old path. The
+folder heuristics are one table, `FolderRules` in `internal/pass/organize.go`.
+
+**Apply** (`--apply --plan <file>`). Runs only the rows as you left them, so your edits win;
+`keep` and `review` rows are skipped. It refuses a dirty pass git tree, and prints
+`git -C <store> reset --hard <HEAD>` as the way back. Every row is checked before any runs:
+the source must exist, a target is never overwritten, and targets must match the convention.
+It stops at the first failure. `--dry-run` checks the plan and prints what it would do.
+Scripts that read a moved path are listed with the exact `sed` line; `--fix-readers` also
+rewrites them. Run `--apply` only after reading the plan: it moves real entries.
+
+TUI: none (CLI only).
 
 #### `ws pass backup`
 

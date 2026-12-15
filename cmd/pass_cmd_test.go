@@ -151,7 +151,7 @@ func TestPassAudit(t *testing.T) {
 	shims.entry(t, "git/github.com", "short") // under 450 bytes: likely a token alone
 	big := strings.Repeat("x", 500)
 	shims.entry(t, "git/gitlab.com", big)
-	shims.entry(t, "web/site", "short") // only git/ entries are audited
+	shims.entry(t, "web/site", "short") // only git/ entries get the size check
 
 	code, out, _ := passRun(t, "", "pass", "audit", "--no-color")
 	if code != 0 {
@@ -162,6 +162,9 @@ func TestPassAudit(t *testing.T) {
 	}
 	if !strings.Contains(out, "[warn] pass store has no git remote") {
 		t.Fatalf("store-wide finding:\n%s", out)
+	}
+	if !strings.Contains(out, "[warn] web  outside svc/") {
+		t.Fatalf("unmanaged folder finding:\n%s", out)
 	}
 	if strings.Contains(out, "gitlab.com") || strings.Contains(out, "web/site") {
 		t.Fatalf("only short git/ entries are findings:\n%s", out)
@@ -177,7 +180,7 @@ func TestPassAudit(t *testing.T) {
 			Message string `json:"message"`
 		} `json:"findings"`
 	}
-	if err := json.Unmarshal(env.Data, &data); err != nil || len(data.Findings) != 2 {
+	if err := json.Unmarshal(env.Data, &data); err != nil || len(data.Findings) != 3 {
 		t.Fatalf("data: %s (%v)", env.Data, err)
 	}
 	if data.Findings[0].Entry != "" || data.Findings[1].Entry != "git/github.com" {
@@ -190,7 +193,7 @@ func TestPassAuditCleanStore(t *testing.T) {
 	shims.initStore(t)
 	shims.initGit(t)
 	shims.git(t, shims.store, "remote", "add", "origin", "x")
-	shims.entry(t, "web/site", "short")
+	shims.entry(t, "svc/web-prod/token", "short")
 	_, out, _ := passRun(t, "", "pass", "audit", "--no-color")
 	if !strings.Contains(out, "No problems") {
 		t.Fatalf("out %q", out)

@@ -14,7 +14,7 @@ import (
 	"github.com/mugenkunou/ws-tool/internal/wsconfig"
 )
 
-const passUsage = "usage: ws pass <init|status|audit|backup> …"
+const passUsage = "usage: ws pass <init|status|audit|backup|get|put|find|organize> …"
 
 // runPass dispatches `ws pass <verb>` (spec §5 pass). The store belongs to the
 // machine, so no pass command needs an initialized workspace.
@@ -31,6 +31,14 @@ func runPass(args []string, globals globalFlags, stdin io.Reader, stdout, stderr
 		return passStatus(rest, globals, stdout, stderr)
 	case "audit":
 		return passAudit(rest, globals, stdout, stderr)
+	case "get":
+		return passGet(rest, globals, stdout, stderr)
+	case "put":
+		return passPut(rest, globals, stdin, stdout, stderr)
+	case "find":
+		return passFind(rest, globals, stdout, stderr)
+	case "organize":
+		return passOrganize(rest, globals, stdin, stdout, stderr)
 	case "backup":
 		return runBackup(passBackupSpec(globals), rest, globals, stdin, stdout, stderr)
 	}
@@ -198,6 +206,14 @@ func (r passReport) next() string {
 
 // ── audit ──────────────────────────────────────────────────────────
 
+// auditFinding is one finding of `pass audit`. Code is set for the entry
+// convention findings and omitted for the store-wide ones.
+type auditFinding struct {
+	Entry   string `json:"entry"`
+	Message string `json:"message"`
+	Code    string `json:"code,omitempty"`
+}
+
 func passAudit(args []string, globals globalFlags, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("pass-audit", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -206,17 +222,27 @@ func passAudit(args []string, globals globalFlags, stdout, stderr io.Writer) int
 		fmt.Fprintln(stderr, err.Error())
 		return 1
 	}
-	res := pass.AuditPassStore(pass.CheckPass())
+	health := pass.CheckPass()
+	res := pass.AuditPassStore(health)
+	findings := make([]auditFinding, 0, len(res.Findings))
+	for _, f := range res.Findings {
+		findings = append(findings, auditFinding{Entry: f.Entry, Message: f.Message})
+	}
+	if health.Initialized && health.EntryCount > 0 {
+		for _, f := range pass.AuditConvention(health.StorePath) {
+			findings = append(findings, auditFinding{Entry: f.Entry, Message: f.Message, Code: f.Code})
+		}
+	}
 	if globals.json {
-		return writeJSON(stdout, stderr, "pass.audit", map[string]any{"findings": res.Findings})
+		return writeJSON(stdout, stderr, "pass.audit", map[string]any{"findings": findings})
 	}
 	out := textOut(globals, stdout)
 	nc := globals.noColor
-	if len(res.Findings) == 0 {
+	if len(findings) == 0 {
 		fmt.Fprintln(out, style.ResultSuccess(nc, "No problems found in the pass store."))
 		return 0
 	}
-	for _, f := range res.Findings {
+	for _, f := range findings {
 		if f.Entry != "" {
 			fmt.Fprintf(out, "%s %s  %s\n", style.IconWarning(nc), f.Entry, f.Message)
 		} else {

@@ -19,6 +19,7 @@ var glossaryVerbs = []string{
 	"apply", "link", "unlink", "tag", "check",
 	"tree", "allow", "store", "init", "audit", "restore", "empty", "log",
 	"scan", "install", "uninstall", "eject",
+	"get", "put", "find", "organize",
 }
 
 // subNouns are the two sub-nouns spec §3.1 allows. They stand between a noun

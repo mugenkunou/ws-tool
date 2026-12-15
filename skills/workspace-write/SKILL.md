@@ -48,7 +48,7 @@ For the system, read whatever exists of:
 - the header comments of `scripts/lib/common.sh`, `scripts/lib/<system>.sh` and each `scripts/<system>-*.sh`
 - `references/<system>.openapi.yaml`, and all of `references/WISDOM.md`
 - the table of `references/RUNBOOKS.md`, and the entry for this task when a row matches its goal, whatever its words
-- `configs/<system>-*/`, and `pass ls svc/`
+- `configs/<system>-*/`, and `ws pass find <system>` (entry names only; raw `pass ls svc/` when ws is absent)
 
 Label every block the task needs as **reused**, **extended** or **new**. A block with no file yet is new.
 
@@ -102,7 +102,7 @@ Done when every read has run live, every write's dry-run payload diffs clean, an
 
 ### 6. Config and secrets
 
-Place each value by write-rules.md. Then search every file you wrote for each secret value you saw in the capture.
+Place each value by write-rules.md. A pass entry follows its "pass" section: `ws pass find` before you create one, reuse or `--update` a match, create with `ws pass put`, and never handle the secret yourself; give the user the `!` command that takes it on stdin. Then search every file you wrote for each secret value you saw in the capture.
 
 Done when that search finds nothing.
 

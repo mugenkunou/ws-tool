@@ -137,6 +137,10 @@ var CLICoverage = func() []Coverage {
 		{CLI: "pass init", Screen: pa, Cmd: "init"}, // hands over to the CLI wizard
 		{CLI: "pass status", Screen: pa, Why: List}, // the screen's header shows the health
 		{CLI: "pass audit", Screen: pa, Cmd: "audit"},
+		{CLI: "pass get", Screen: pa, Why: CLIOnly, Note: "prints a secret for a script or an agent; the TUI never shows one"},
+		{CLI: "pass put", Screen: pa, Why: CLIOnly, Note: "takes the secret on stdin, for a script or an agent"},
+		{CLI: "pass find", Screen: pa, Why: CLIOnly, Note: "a name search for a script or an agent; the TUI has no entry list"},
+		{CLI: "pass organize", Screen: pa, Why: CLIOnly, Note: "a plan file reviewed in the CLI, then applied"},
 		{CLI: "pass backup enable", Screen: pa, Cmd: "backup enable"}, // hands over
 		{CLI: "pass backup disable", Screen: pa, Cmd: "backup disable"},
 		{CLI: "pass backup status", Screen: pa, Cmd: "backup status"},

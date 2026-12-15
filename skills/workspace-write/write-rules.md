@@ -9,7 +9,7 @@ Where every file in ~/Workspace goes, how scripts handle paths and secrets, the 
 For settings and state, ask in order and stop at the first yes:
 
 1. Would leaking it hurt? A file with even one secret counts.
-   - A secret a script uses: break it into single values in pass, under `svc/<system>-<instance>/<name>`. An entry with several values holds `KEY=value` lines.
+   - A secret a script uses: pass, one entry per secret, named and laid out by [pass](#pass) below.
    - A whole file an app reads as it is (yml, xml, env, properties): `configs/<system>-<instance>/`, or `symlinks/` when it lives at a system path.
 2. Does the user edit it to change how something runs? `configs/<system>-<instance>/`. Facts only the user knows, such as a rollout order or DCs to skip, go here too.
 3. Does a program write it, and would losing it lose work? `data/<topic>/`.
@@ -51,11 +51,23 @@ Symlinks point into ~/Workspace from system paths. Create none inside it.
 
 ## Secrets
 
-- Secrets live in pass, or in a whole file under `configs/` or `symlinks/` (see above). Scripts, references, WISDOM.md, RUNBOOKS.md and scripts/README.md hold none.
+- Secrets live in pass ([pass](#pass) below), or in a whole file under `configs/` or `symlinks/` (see above). Scripts, references, WISDOM.md, RUNBOOKS.md and scripts/README.md hold none.
 - Hand a secret to a command through a file in `$WS_TMPD`, so it stays out of `ps` and out of URLs: `curl -H @file`, `-F "name=<file"`, `--data-binary @file`.
 - Mask the values of secret-looking keys whenever a script prints values. The system's lib holds the list of key names.
 - When a write must resend a secret, such as a whole-file save, the script reads it from the system and sends it back itself, so the secret never passes through the agent.
-- Renaming or moving a `svc/` pass entry includes updating every script that reads it, in the same change: `grep -rn '<path>' ~/Workspace/scripts/`.
+
+## pass
+
+`ws pass` is a thin wrapper around the real `pass`. It is optional: use it when `command -v ws` finds it (it does wherever these skills are installed), otherwise run raw `pass` under the same convention. Never stop, ask or install anything for it.
+
+- The agent-managed tree is `svc/`. An entry is `svc/<system>-<instance>/<name>`, each segment lowercase `[a-z0-9-]`. `<name>` is a purpose: `password`, `token`, `api-key`, `cookie`, `kubeconfig`, `totp-seed`. No IPs, user names, counters (`-1`, `-2`), `.gpg` or uppercase in a name.
+- Content: line 1 is the secret and nothing else, then a blank line, then `key: value` metadata lines (usernames, URLs, expiry, notes). Never a multi-line `KEY=value` entry: that is legacy, `ws pass audit` flags it and `ws pass organize` converts it.
+- `me/` is the human's folder. Never read, list, write or mention a value from it. `docker-credential-helpers/` and other tool folders are never touched.
+- Before creating an entry, run `ws pass find <words>` (names only). Reuse what exists, or `ws pass put --update` it; never create a near-duplicate.
+- Create with `printf '%s' "$secret" | ws pass put svc/x-y/name --meta user=alice`. The agent never sees the secret: put it where the user's own command takes the value on stdin (a `!` command), or where a script reads it from the system.
+- Scripts read with `ws pass get <path>` (line 1) and `ws pass get <path> --field user` (a metadata value); `--meta` prints the metadata only. They use these, not their own `pass show | head/grep` parsing ([script-contract.md](script-contract.md) gives the fallback).
+- Renaming or moving an entry includes updating every script that reads it, in the same change: `grep -rn '<path>' ~/Workspace/scripts/`.
+- `ws pass audit` lists entries that break this convention. `ws pass organize` writes a plan file; the human approves the plan, and an agent never runs `ws pass organize --apply` without the user's go.
 
 ## references/WISDOM.md
 
@@ -140,6 +152,7 @@ Shape, shown for an example DNS system:
 
 - Search every file you wrote for each secret value you handled. Only pass, and whole secret files under `configs/` or `symlinks/`, may hold one.
 - `ws secret ls` shows no new finding in the files you wrote.
+- A pass entry you created or changed: `ws pass find <words>` shows no near-duplicate, the name follows the [pass](#pass) convention, and line 1 holds the secret alone (`ws pass audit` reports no finding for it; without ws, `pass show <path> | sed -n 2p` is empty). Never print the value to check.
 - A file under `symlinks/`: `ws symlink ls` shows it as ok.
 - After changing scripts or skills: `ws skill check` reports no drift.
 - After changing `references/RUNBOOKS.md`, or renaming a script: every script it names exists. From ~/Workspace: `grep -o 'scripts/[A-Za-z0-9_./-]*\.\(sh\|py\)' references/RUNBOOKS.md | sort -u | while read -r f; do [ -e "$f" ] || echo "missing: $f"; done` prints nothing.
