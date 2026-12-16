@@ -32,7 +32,7 @@ Read-only calls and the system's own preview or verify endpoints run freely. A c
 Ask in one batch:
 
 - the task in one sentence, and the system it runs on
-- the capture. A HAR is best: DevTools → Network → Preserve log → do the task once → Export HAR. Curl commands, shell history or a rough script also work. For a run you just improvised, write the commands you ran to `$WS_SCRATCH/<task>.<yyyy-mm>/steps.md`, in order, with secret values left out. For a login, the easiest source is a one-click browser extension that copies the tab's cookies as a `Cookie:` header (see script-contract.md, Sessions); DevTools Copy as cURL also works.
+- the capture, unless the spec already holds every endpoint the scripts will call in full (params, body, response, source marked live, capture or client source): then skip it and ask only for what the spec marks missing, and go to step 4. Otherwise a HAR is best: DevTools → Network → Preserve log → do the task once → Export HAR. Curl commands, shell history or a rough script also work. For a run you just improvised, write the commands you ran to `$WS_SCRATCH/<task>.<yyyy-mm>/steps.md`, in order, with secret values left out. For a login, the easiest source is a one-click browser extension that copies the tab's cookies as a `Cookie:` header (see script-contract.md, Sessions); DevTools Copy as cURL also works.
 - the targets: instances, environments, DCs
 - done: how the user checks that it worked
 - never: what must not happen, such as a version change, other targets, or deletes
@@ -46,11 +46,11 @@ Done when you hold a capture and a one-sentence goal.
 For the system, read whatever exists of:
 
 - the header comments of `scripts/lib/common.sh`, `scripts/lib/<system>.sh` and each `scripts/<system>-*.sh`
-- `references/<system>.openapi.yaml`, and all of `references/WISDOM.md`
+- `references/<system>.openapi.yaml` (the endpoints the task needs, and which a script already wraps), and all of `references/WISDOM.md`
 - the table of `references/RUNBOOKS.md`, and the entry for this task when a row matches its goal, whatever its words
 - `configs/<system>-*/`, and `ws pass find <system>` (entry names only; raw `pass ls svc/` when ws is absent)
 
-Label every block the task needs as **reused**, **extended** or **new**. A block with no file yet is new.
+Label every block the task needs as **reused**, **extended** or **new**. A block with no file yet is new. An endpoint the spec holds in full with no script is new, and is built from the spec.
 
 Done when every block has a label.
 
@@ -84,7 +84,7 @@ Done when every parameter of every write has a known source and the user has ans
 
 ### 4. Reference
 
-Write or extend `references/<system>.openapi.yaml` with auth, the stable ids, and every endpoint the scripts will call: params, request body and response shape. Mark the source of each fact: capture, live, client source, or not captured. Secret values stay out.
+Write or extend `references/<system>.openapi.yaml` with auth, the stable ids, and every endpoint the scripts will call: params, request body and response shape. Mark the source of each fact: capture, live, client source, or not captured. Mark each endpoint a script wraps with that script's path (`x-script: scripts/<name>.sh`), so a later run sees which endpoints have no block yet. Secret values stay out.
 
 A task that only drives local tools (kubectl, docker, ssh) has no API of its own. Skip this step and say so in the report.
 

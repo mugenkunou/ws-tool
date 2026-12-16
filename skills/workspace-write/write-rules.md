@@ -15,6 +15,8 @@ For settings and state, ask in order and stop at the first yes:
 3. Does a program write it, and would losing it lose work? `data/<topic>/`.
 4. Can a command recreate it? It lives outside ~/Workspace: a cache in `$WS_CACHE/<system>-<instance>/`, temp files in `$WS_TMPD`, a session in `$WS_RUN/<system>-<instance>/`.
 
+A value the run looked up, such as a service id found from its name, is recreatable too. Prefer a script that resolves it live from the name, and keep the name where the user edits it (`configs/`). Store the id only when no lookup exists, or when the lookup needs a session a later run may lack, and then date it, since a stored copy goes stale.
+
 Everything else:
 
 - Raw blobs (PDF, pptx, images, datasets, tarballs): `artifacts/`.

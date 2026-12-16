@@ -35,7 +35,7 @@ Sketch the run in your head, step by step (from the entry's Route when there is 
 
 - **Words:** does every term the user used map onto the system's units (they say "app group", the API takes a component)? Is the mapping recorded?
 - **Scope:** is an open scope ("all DCs", "all servers") defined by a config or a WISDOM.md decision, with its skips?
-- **Blocks:** does a script exist for every step? For each one that does not, what will building it need: is the spec enough, or does it need a HAR, a session, a TFA code?
+- **Blocks:** does a script exist for every step? Look the step up in the spec first: an endpoint the spec holds in full (params, body, response, source marked) needs no capture, so the script is built from the spec and the ask covers only the gaps. A step the spec lacks or marks "not captured" needs a HAR, client source, a session or a TFA code.
 - **Changes:** which steps change a real system, and does a WISDOM.md decision already cover that kind of change?
 - **Per target:** what you do when a target is already as asked (skip), lacks what the change needs (skip and report), is in a state you did not expect, such as another version (report, don't touch), or fails (skip, no retry). A WISDOM.md decision gives the default. Otherwise, propose one in the ask.
 - **Output:** where does the result go, and in what form?
@@ -83,9 +83,9 @@ Review the run first. From the costs in `steps.md`, pick the ones a later run of
 
 Without an entry, the home test in write-rules.md decides. Keep the five that save the most. You cannot see token counts, so count calls and round trips instead.
 
-For each answer the user gave, ask yourself: will this question come up again? If yes, give the answer the first home that can carry it, by the test under "references/WISDOM.md" in write-rules.md: a script that enforces it, a config value, or a dated WISDOM.md bullet. When the user asks for a WISDOM.md bullet, write it, even if the test would put the fact elsewhere.
+For each answer the user gave, and each id, host or name the run had to look up and a script then used as input, ask yourself: will this question come up again, or the lookup? If yes, give the answer the first home that can carry it, by the test under "references/WISDOM.md" in write-rules.md: a script that enforces it, a config value, or a dated WISDOM.md bullet. When the user asks for a WISDOM.md bullet, write it, even if the test would put the fact elsewhere.
 
-At the end, hand `steps.md` to workspace-write: commands you typed by hand that a later run will need become scripts, surprises become lessons. A run that taught nothing writes nothing. A result of this run that can change later, such as which targets failed, goes in the report and `steps.md` only.
+At the end, hand `steps.md` to workspace-write: commands you typed by hand that a later run will need become scripts, surprises become lessons. A run that taught nothing writes nothing. A result of this run that can change later, such as which targets failed, goes in the report and `steps.md` only; a stable value (an id, a host, a name) is not that, and neither is a lookup the next run would repeat.
 
 The runbook is where the route of a task lives. After a run that followed an entry, update it by the format in write-rules.md ("references/RUNBOOKS.md"): the words the user used, when they are new; a step that was wrong or missing; **Last run**. After a run that followed none and went well, add a row and an entry for the task. Neither needs a go.
 
