@@ -930,7 +930,7 @@ then stores it workspace-relative if it is inside the workspace, absolute otherw
 | Code | Meaning |
 | --- | --- |
 | `0` | success, including "nothing to do" and every action skipped by choice |
-| `1` | error: bad input, missing workspace, permission denied, every action failed |
+| `1` | error: bad input, missing workspace, permission denied, every action failed, no terminal to confirm on |
 | `3` | partial: some actions succeeded, some failed |
 | `130` | a prompt was cancelled with Ctrl-C |
 
@@ -953,7 +953,10 @@ deterministic, and they are safe in pipes (`ws repo ls --json | jq`).
   independently meaningful mutation** (one per file, repo, job). The test: would
   someone want to accept this one but skip the next? If so, they are separate actions.
 - Each action is confirmed on its own: `y` (default, Enter) do it, `n` skip it, `a` accept
-  all the rest, `q` skip all the rest. EOF on stdin counts as `y`.
+  all the rest, `q` skip all the rest. Ctrl-D (EOF) counts as `y`.
+- When stdin is not a terminal (a pipe, `/dev/null`, an agent's shell), ws cannot ask. It
+  changes nothing, says so on stderr, names `--quiet`, and exits 1. Piped answers
+  (`yes | ws …`) are not read. The exception is `scratch new`, which creates the directory.
 - `--dry-run` prints the plan and stops. `--quiet` and `--json` accept every action.
   The exception is `ws sync`: its safety questions (the delete guard, a foreign stamp,
   a restore over an existing workspace) are refused under them, so cron never forces one.
@@ -5411,7 +5414,8 @@ yes to this and no to the next?
 | Single-mutation commands (`repo root add`) | one action in total |
 
 **Testing RW commands.** Tests pass `strings.NewReader("y\n")` as stdin. `promptChoice`
-returns the default `y` on EOF, so every action is accepted.
+returns the default `y` on EOF, so every action is accepted. An `*os.File` that is not a
+terminal (`os.Pipe`) makes `RunPlan` abort instead (§4.7).
 
 ### 9.7 The command table: help, completion, aliases, coverage
 

@@ -413,24 +413,9 @@ func requireWorkspaceInitialized(globals globalFlags, stderr ...io.Writer) (stri
 // When --json is set, prompts are skipped (JSON mode is non-interactive).
 // When --quiet is set, prompts auto-accept (for scripted use).
 // When --dry-run is set, the caller should show the plan and skip prompting.
-// EOF on stdin is treated as "n" / abort.
-
-// confirm prints a Y/n prompt and returns true on "y" or Enter.
-// It returns false on "n", EOF, or any error.
-// In --json mode or --quiet mode, it auto-accepts without prompting.
-func confirm(stdin io.Reader, stdout io.Writer, globals globalFlags, msg string) bool {
-	if globals.json || globals.quiet {
-		return true
-	}
-	nc := globals.noColor
-	fmt.Fprintf(stdout, "%s %s ", msg, style.Mutedf(nc, "[Y/n]"))
-	line, err := readLine(stdin)
-	if err != nil {
-		return false // EOF or error = abort
-	}
-	line = strings.TrimSpace(strings.ToLower(line))
-	return line == "" || line == "y" || line == "yes"
-}
+// When stdin is a file, pipe or device that is not a terminal, nobody can answer,
+// and a pipe that stays open (an agent's shell) would block the read forever:
+// readLine refuses it, and RunPlan aborts before it asks.
 
 // promptChoice shows a multi-option prompt and returns the chosen single-char key.
 // choices is a display string like "[m]ove [i]gnore [a]dd [s]kip".
@@ -456,8 +441,21 @@ func promptChoice(stdin io.Reader, stdout io.Writer, globals globalFlags, msg, c
 	return defaultKey
 }
 
-// readLine reads a single line from the reader.
+// errNoTerminal is what readLine returns when stdin cannot answer a prompt.
+var errNoTerminal = errors.New("stdin is not a terminal")
+
+// cannotAnswer reports whether r is an open file that is not a terminal. Readers
+// that are not files (tests) hold scripted answers.
+func cannotAnswer(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	return ok && !tui.IsTTY(f.Fd())
+}
+
+// readLine reads the answer to a prompt: a single line from the reader.
 func readLine(r io.Reader) (string, error) {
+	if cannotAnswer(r) {
+		return "", errNoTerminal
+	}
 	var buf [1]byte
 	var line []byte
 	for {

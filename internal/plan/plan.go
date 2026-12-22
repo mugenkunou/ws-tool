@@ -42,6 +42,8 @@ type PlanResult struct {
 	DryRun  bool           `json:"dry_run,omitempty"`
 	Actions []ActionStatus `json:"actions"`
 	Aborted bool           `json:"aborted,omitempty"`
+	// NoTerminal is set when the plan needed answers and stdin could not give them.
+	NoTerminal bool `json:"-"`
 }
 
 // WasExecuted returns true if the action with the given ID was executed
@@ -101,9 +103,12 @@ func (r PlanResult) ExecutedCount() int {
 // ExitCode returns the appropriate exit code for the plan result.
 //
 //	0 = all succeeded (or all skipped by user choice)
-//	1 = all failed or infrastructure error
+//	1 = all failed, infrastructure error, or no terminal to confirm on
 //	3 = partial success (some executed, some failed)
 func (r PlanResult) ExitCode() int {
+	if r.NoTerminal {
+		return 1
+	}
 	executed := 0
 	failed := 0
 	for _, a := range r.Actions {

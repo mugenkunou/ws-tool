@@ -403,7 +403,7 @@ func chooseTool(name string, stdin io.Reader, out io.Writer, globals globalFlags
 	if ok {
 		return t, true, nil
 	}
-	if globals.json || globals.quiet {
+	if globals.json || globals.quiet || cannotAnswer(stdin) {
 		return skill.Tool{}, false, fmt.Errorf("usage: %s", usage)
 	}
 	var detected, other []skill.Tool
@@ -525,7 +525,7 @@ func runSkillInstall(args []string, globals globalFlags, stdin io.Reader, stdout
 			chosen = append(chosen, s)
 		}
 	} else {
-		if globals.json || globals.quiet {
+		if globals.json || globals.quiet || cannotAnswer(stdin) {
 			fmt.Fprintf(stderr, "usage: %s\n", usage)
 			return 1
 		}
@@ -686,7 +686,7 @@ func runSkillUninstall(args []string, globals globalFlags, stdin io.Reader, stdo
 	if given := fs.Args(); len(given) > 0 {
 		names = given
 	} else {
-		if globals.json || globals.quiet {
+		if globals.json || globals.quiet || cannotAnswer(stdin) {
 			fmt.Fprintf(stderr, "usage: %s\n", usage)
 			return 1
 		}

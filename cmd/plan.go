@@ -24,6 +24,7 @@ type (
 //
 //	--dry-run:          prints plan, executes nothing
 //	--json or --quiet:  auto-accepts all actions
+//	no terminal:        aborts with exit code 1, executes nothing
 //	interactive:        prompts per action (y/n/a/q)
 //
 // Prompt keys:
@@ -65,6 +66,20 @@ func RunPlan(plan Plan, stdin io.Reader, stdout io.Writer, globals globalFlags) 
 	// Auto-accept in quiet/json mode.
 	autoAccept := globals.json || globals.quiet || globals.autoAccept
 	acceptAll := false
+
+	if !autoAccept && cannotAnswer(stdin) {
+		for _, a := range plan.Actions {
+			fmt.Fprintf(out, "  %s %s\n", style.Mutedf(nc, "[-]"), style.Mutedf(nc, "%s", a.Description))
+			result.Actions = append(result.Actions, ActionStatus{ID: a.ID, Status: "skipped"})
+		}
+		result.Aborted, result.NoTerminal = true, true
+		flags := "--quiet"
+		if plan.Command == "repo.git" || plan.Command == "repo.run" {
+			flags = "--yes (or --quiet, which hides the output)"
+		}
+		fmt.Fprintf(os.Stderr, "Aborted, nothing changed: stdin is not a terminal, so ws cannot ask. Add %s to accept every action, or --dry-run to see the plan.\n", flags)
+		return result
+	}
 
 	for _, a := range plan.Actions {
 		// After quit, skip everything remaining.
