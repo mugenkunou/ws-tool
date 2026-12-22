@@ -13,7 +13,7 @@ import (
 // Placement is where Where says a file belongs.
 type Placement struct {
 	// Folder is a workspace-relative folder (`artifacts/`, `configs/<system>-<instance>/`)
-	// or a home written with its variable (`$WS_SCRATCH/<name>.<yyyy-mm>/`).
+	// or a home written with its variable (`$WS_TMP/agent/<name>.<yyyy-mm>/`).
 	// Empty when no rule fits.
 	Folder string `json:"folder"`
 	Reason string `json:"reason"`
@@ -99,8 +99,8 @@ func whereAt(workspacePath string, homes []Home, path string, now time.Time) Pla
 
 	switch {
 	case ext == ".har":
-		return placed("$WS_SCRATCH/"+stem+"."+now.Format("2006-01")+"/",
-			"capture (.har): holds live sessions and secrets; throwaway work lives in scratch")
+		return placed("$WS_TMP/agent/"+stem+"."+now.Format("2006-01")+"/",
+			"capture (.har): holds live sessions and secrets; temp, not kept")
 	case slices.Contains(blobExts, ext):
 		return placed("artifacts/", "raw blob ("+ext+")")
 	case name == "WISDOM.md" || name == "RUNBOOKS.md":

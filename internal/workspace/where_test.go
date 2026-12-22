@@ -54,7 +54,7 @@ func TestWhere(t *testing.T) {
 		{"plain dir", plain, "", false, false},
 		{"pdf", filepath.Join(outside, "Report.PDF"), "artifacts/", false, true},
 		{"tarball", filepath.Join(outside, "dump.tar"), "artifacts/", false, true},
-		{"har", filepath.Join(outside, "login.har"), "$WS_SCRATCH/login.2026-03/", false, true},
+		{"har", filepath.Join(outside, "login.har"), "$WS_TMP/agent/login.2026-03/", false, true},
 		{"wisdom", filepath.Join(outside, "WISDOM.md"), "references/", false, true},
 		{"openapi", filepath.Join(outside, "dns.openapi.yaml"), "references/", false, true},
 		{"openapi bare", filepath.Join(outside, "openapi.json"), "references/", false, true},

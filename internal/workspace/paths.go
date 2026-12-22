@@ -104,10 +104,10 @@ func ScriptHomes(getenv func(string) string, scratchRoot string) []Home {
 	}
 	home := getenv("HOME")
 	return []Home{
-		{"temp", "WS_TMP", or("TMPDIR", home+"/tmp"), "scripts make their private temp dir (WS_TMPD) here"},
+		{"temp", "WS_TMP", or("TMPDIR", home+"/tmp"), "scripts make their private temp dir (WS_TMPD) here; agents work in agent/"},
 		{"cache", "WS_CACHE", or("XDG_CACHE_HOME", home+"/.cache") + "/ws", "regenerable caches, one <system>-<instance>/ each"},
 		{"session", "WS_RUN", or("XDG_RUNTIME_DIR", home+"/.local/state"), "short-lived runtime and session files"},
-		{"scratch", "WS_SCRATCH", scratchRoot, "throwaway work and captures (ws scratch)"},
+		{"scratch", "WS_SCRATCH", scratchRoot, "the user's task folders (ws scratch); an agent writes in the one its session started in"},
 	}
 }
 

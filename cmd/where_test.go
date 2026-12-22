@@ -101,7 +101,7 @@ func TestWhereNeedsNoWorkspace(t *testing.T) {
 	home := scriptEnvFixture(t)
 	dir := filepath.Join(t.TempDir(), "none")
 	code, out, errOut := runWhereCmd(t, "--workspace", dir, "--no-color", "where", "dump.har")
-	if code != 0 || !strings.HasPrefix(out, "$WS_SCRATCH/dump.") {
+	if code != 0 || !strings.HasPrefix(out, "$WS_TMP/agent/dump.") {
 		t.Fatalf("exit %d out=%q stderr=%q", code, out, errOut)
 	}
 	if _, err := os.Stat(dir); err == nil {

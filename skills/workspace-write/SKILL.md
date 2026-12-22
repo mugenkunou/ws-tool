@@ -16,7 +16,7 @@ This skill turns a task done once into blocks, reusing every block that already 
 
 Two references sit beside this file:
 
-- [write-rules.md](write-rules.md): where every file goes, the path and secret rules, and the formats of WISDOM.md, RUNBOOKS.md and scripts/README.md. Read it before you place any file.
+- [write-rules.md](write-rules.md): where every file goes, a run's own working files included, the path and secret rules, and the formats of WISDOM.md, RUNBOOKS.md and scripts/README.md. Read it before you place any file.
 - [script-contract.md](script-contract.md): how a script looks and behaves. Read it before you write or change a script.
 
 **Placing one file**, outside a build or when the user asks where something belongs: apply write-rules.md, including its Verify section, and stop there. `ws where <path>` names the folder for the cases the rules settle.
@@ -32,12 +32,12 @@ Read-only calls and the system's own preview or verify endpoints run freely. A c
 Ask in one batch:
 
 - the task in one sentence, and the system it runs on
-- the capture, unless the spec already holds every endpoint the scripts will call in full (params, body, response, source marked live, capture or client source): then skip it and ask only for what the spec marks missing, and go to step 4. Otherwise a HAR is best: DevTools → Network → Preserve log → do the task once → Export HAR. Curl commands, shell history or a rough script also work. For a run you just improvised, write the commands you ran to `$WS_SCRATCH/<task>.<yyyy-mm>/steps.md`, in order, with secret values left out. For a login, the easiest source is a one-click browser extension that copies the tab's cookies as a `Cookie:` header (see script-contract.md, Sessions); DevTools Copy as cURL also works.
+- the capture, unless the spec already holds every endpoint the scripts will call in full (params, body, response, source marked live, capture or client source): then skip it and ask only for what the spec marks missing, and go to step 4. Otherwise a HAR is best: DevTools → Network → Preserve log → do the task once → Export HAR. Curl commands, shell history or a rough script also work. For a run you just improvised, write the commands you ran to `steps.md` (its folder: "Working files" in write-rules.md), in order, with secret values left out. For a login, the easiest source is a one-click browser extension that copies the tab's cookies as a `Cookie:` header (see script-contract.md, Sessions); DevTools Copy as cURL also works.
 - the targets: instances, environments, DCs
 - done: how the user checks that it worked
 - never: what must not happen, such as a version change, other targets, or deletes
 
-The capture holds live sessions and secrets, so it lives in `$WS_SCRATCH/<task>.<yyyy-mm>/`, the scratch folder for the task. Create it with `ws scratch new <task> --no-shell` when it is missing; ws adds the `.<yyyy-mm>` itself. Move the capture there if it sits anywhere else.
+The capture holds live sessions and secrets, so it lives in the run's temp folder, `$WS_TMP/agent/<task>.<yyyy-mm>/`, made as "Working files" in write-rules.md says. Move the capture there, unless the user already put it in a scratch folder.
 
 Done when you hold a capture and a one-sentence goal.
 
@@ -126,3 +126,4 @@ Tell the user:
 - what ran live, and what is still untested (usually the writes)
 - the order you ran the scripts in
 - the runbook entry you added or changed
+- where the capture is, so the user can delete it, and any working file you propose to keep

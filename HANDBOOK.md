@@ -1978,6 +1978,13 @@ root are not rows. Tags live in each directory's `.ws-meta.json`. Every tag ever
 also kept in `scratch.tags`, the vocabulary that completion and the TUI offer. The
 Scratch screen shows the rows.
 
+**Agents.** Scratch is yours. Starting an agent session in a scratch directory is the
+permission for it, and its subagents, to write there. By the built-in skills
+(`write-rules.md`, "Working files"), an agent keeps throwaway files in
+`$WS_TMP/agent/<task>.<yyyy-mm>/` wherever the session started, and in a session started
+elsewhere it asks before it creates a scratch directory for files worth keeping (decision).
+ws does not enforce this.
+
 **Names.** A `<name>` argument is matched against the directory names. An exact name
 wins. Otherwise a case-insensitive substring that matches exactly one directory is used,
 so `dns` finds `dns-debug.2026-09`. A name that matches nothing, or matches several
@@ -4163,10 +4170,10 @@ Workspace /home/user/Workspace
   /home/user/Workspace/archive       put away for good, at the same relative path
 
 Homes outside the workspace (ws env exports them)
-  /home/user/tmp                     WS_TMP      temp: scripts make their private temp dir (WS_TMPD) here
+  /home/user/tmp                     WS_TMP      temp: scripts make their private temp dir (WS_TMPD) here; agents work in agent/
   /home/user/.cache/ws               WS_CACHE    cache: regenerable caches, one <system>-<instance>/ each
   /run/user/1000                     WS_RUN      session: short-lived runtime and session files
-  /home/user/Scratch                 WS_SCRATCH  scratch: throwaway work and captures (ws scratch)
+  /home/user/Scratch                 WS_SCRATCH  scratch: the user's task folders (ws scratch); an agent writes in the one its session started in
   /home/user/.local/state/agent-tmux             recordings: terminal session recordings of agent-tmux (ws session path)
 ```
 
@@ -4196,7 +4203,7 @@ works. It needs no initialized workspace. The first rule that fits wins:
 | 1 | already under a layout folder (§2.2) or a home (the recordings root of `ws layout` included, written as its path) | that folder, marked `Inside`; for `notes/`: "the user's own; read it, write elsewhere" |
 | 2 | under `/etc` | `symlinks/` |
 | 3 | a directory with `.git` | `experiments/<name>/` |
-| 4 | `.har` | `$WS_SCRATCH/<name>.<yyyy-mm>/` (a capture holds live sessions and secrets) |
+| 4 | `.har` | `$WS_TMP/agent/<name>.<yyyy-mm>/` (a capture holds live sessions and secrets, so it is not kept) |
 | 5 | pdf, pptx, ppt, docx, xlsx, png, jpg, jpeg, gif, svg, webp, zip, tar, tgz, gz, bz2, xz, 7z, csv, parquet, sqlite, db | `artifacts/` |
 | 6 | `WISDOM.md`, `RUNBOOKS.md`, `openapi.*`, `swagger.*`, `*.openapi.*` | `references/` |
 | 7 | yml, yaml, xml, env, properties, conf, ini, toml, or a name starting `.env` | `configs/<system>-<instance>/`; a value that is a secret goes in pass instead |
@@ -4239,7 +4246,7 @@ and computes the same values itself where it is not (a remote host):
 | Variable | Value |
 | --- | --- |
 | `WS_ROOT` | the workspace (`--workspace` → `$WS_WORKSPACE` → `~/Workspace`) |
-| `WS_TMP` | `${TMPDIR:-$HOME/tmp}`; common.sh makes the script's private `WS_TMPD` in it |
+| `WS_TMP` | `${TMPDIR:-$HOME/tmp}`; common.sh makes the script's private `WS_TMPD` in it, and agents keep a run's files in `agent/<task>.<yyyy-mm>/` |
 | `WS_CACHE` | `${XDG_CACHE_HOME:-$HOME/.cache}/ws` |
 | `WS_RUN` | `${XDG_RUNTIME_DIR:-$HOME/.local/state}` |
 | `WS_SCRATCH` | `ws.json` `scratch.root_dir`, resolved (default `~/Scratch`) |

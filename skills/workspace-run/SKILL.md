@@ -63,8 +63,9 @@ When a recorded decision or the workspace answers a question, don't ask it. Buil
 - A step over many targets runs as one call, in the background when it can take minutes. Don't loop over targets one call at a time in the foreground.
 - When a block the task needs does not exist, build it without asking, unless step 4 says to propose it first: follow workspace-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
 - You never read a secret value yourself: no pass entries, no cookie files, no token in a command line or a log, and nothing from `me/`. Never run `ws pass organize --apply` without the user's go. An API call that needs a login goes through a script.
-- Keep short notes in `$WS_SCRATCH/<task>.<yyyy-mm>/steps.md` as you go (create the folder with `ws scratch new <task> --no-shell` when it is missing): what you ran, what you found, what you chose, and what cost a round trip or a retry: a question the recon missed, a call that was blocked or timed out, a read that found nothing, a call repeated for the same answer. No secret values.
-- Output the user asked to keep, including a "temp file" in their words, goes in `$WS_SCRATCH/<task>.<yyyy-mm>/`, never `$WS_TMPD`, which is removed when the script exits. Don't ask about it.
+- Place the run's own files by "Working files" in write-rules.md: throwaway files in `$WS_TMP/agent/<task>.<yyyy-mm>/`, and files the user would open again in the scratch folder the session started in. When it started elsewhere, they wait in the temp folder and you propose a scratch folder in the report.
+- Keep short notes in `steps.md` as you go, in the scratch folder in a scratch session and in the temp folder otherwise: what you ran, what you found, what you chose, and what cost a round trip or a retry: a question the recon missed, a call that was blocked or timed out, a read that found nothing, a call repeated for the same answer. No secret values.
+- Output the user asked to keep, including a "temp file" in their words, is a file they would open again. Never leave it in `$WS_TMPD`, which is removed when the script exits. Don't ask about it mid-run.
 
 Stop and ask again only for something the recon could not see: a result that contradicts what is recorded, a change the up-front go did not cover, or a new fork. Anything else, decide yourself and carry on; say what you chose in the report.
 
@@ -112,6 +113,7 @@ The rules of a built-in skill (workspace-write, workspace-run) are read-only her
 - **Left to do**, and how the user can check that it worked.
 - **Cost:** the round trips, blocked calls, timeouts and repeated calls in this run, in one line, and which of them repeat **Last run**.
 - **Recorded:** what you wrote, by file, each with the cost it saves the next run.
-- **For your go:** the proposals, numbered, each with the cost it saves the next run, so the user can reply "go 1,3".
+- **Files:** the path of every working file the user may want, and whether it is in the scratch folder or in temp.
+- **For your go:** the proposals, numbered, each with the cost it saves the next run, and one for the files to keep in a new scratch folder, named, so the user can reply "go 1,3".
 
 Leave out an empty section.

@@ -23,7 +23,7 @@ Everything else:
 - Structured docs for agents (API specs, converted docs, `WISDOM.md`, `RUNBOOKS.md`): `references/`.
 - Small composable blocks: `scripts/`, with shared code in `scripts/lib/`. Hand-written or multi-step scripts: `experiments/`.
 - Code projects, git repos included: `experiments/<name>/`.
-- Throwaway work and captures: `$WS_SCRATCH/<name>.<yyyy-mm>/`, created with `ws scratch new <name> --no-shell` when missing (ws adds the `.<yyyy-mm>`).
+- Files of a run that are not blocks (notes, captures, dumps, results): see [Working files](#working-files).
 - A file put away for good: `archive/`, at the same relative path it had.
 - To discard a file, run `ws trash add <path>`; it is recoverable with `ws trash restore`.
 - The user's own skills: `agent/skills/<name>/SKILL.md`. Built-in skills, such as this one, ship with ws and are read-only; `ws skill show <name> --path` prints any skill's folder.
@@ -34,6 +34,26 @@ A system with one instance still gets an instance name, such as `zdcm-prod`, for
 Put the topic in the filename, not in a new folder. If nothing fits, ask the user. There is no inbox and no catch-all folder.
 
 A file that belongs at a system path (`~/.something`, `/etc/...`) comes in through `ws symlink add <path>`, which asks for consent on a terminal. Give the user the command to run.
+
+## Working files
+
+`$WS_SCRATCH` is the user's: they create its folders, and starting a session in one is the permission to write there. At the start of the run, compare the directory the session started in (not the current one, which moves) with `$WS_SCRATCH`, and remember the answer. A folder below `$WS_SCRATCH` makes it a **scratch session**; `$WS_SCRATCH` itself does not.
+
+The run's **temp folder** is `$WS_TMP/agent/<task>.<yyyy-mm>/`. Create it when you first need it, readable only by the user: `(umask 077; mkdir -p "$WS_TMP/agent/<task>.<yyyy-mm>")`.
+
+For each file, ask: would the user open it again after this session?
+
+- **No** (raw dumps, intermediate output, helper scripts): the temp folder, in a scratch session too.
+- **Yes** (a report, a result, evidence, anything the user asked for): in a scratch session, the folder the session started in. In any other session, the temp folder, and at the end propose to keep it.
+- **Not sure**: the temp folder, and name its path in the report.
+
+A path the user names wins over all of this. A block or a lesson is not a working file: it goes in ~/Workspace by the rules above.
+
+- **Propose once**, at the end, in the report: list the files and the scratch folder you would create. After the user's go, run `ws scratch new <task> --no-shell` (ws adds the `.<yyyy-mm>` and prints the path) and move those files there. Without a go they stay in the temp folder.
+- `steps.md`, the notes of a run, goes in the scratch folder in a scratch session, so the user can resume the task, and in the temp folder otherwise. Don't propose to keep it.
+- A capture (HAR, cookies, copied cURL) holds live sessions. Put it in the temp folder and never propose to keep it. One the user already put in a scratch folder stays there.
+- In a scratch folder, add files and change your own. Ask before you change, move or delete a file you did not write, and leave the other scratch folders alone.
+- Give a subagent the folders to write to, by path. It asks the user nothing; it reports which files are worth keeping.
 
 ## Paths in scripts
 
