@@ -93,8 +93,8 @@ func TestVersionCheckWS(t *testing.T) {
 	}{
 		{"current", "v0.3.0", "v0.3.0", 200, []string{"v0.3.0  up to date"}, []string{"available", "dev build"}},
 		{"outdated", "v0.3.0", "v0.4.0", 200, []string{"v0.3.0  \u2192 v0.4.0 available"}, []string{"dev build"}},
-		{"dev", "dev", "v0.4.0", 200, []string{"dev  dev build \u00b7 upstream v0.4.0"}, []string{"available"}},
-		{"unparseable", "abc123", "v0.4.0", 200, []string{"dev build \u00b7 upstream v0.4.0"}, []string{"available"}},
+		{"dev", "dev", "v0.4.0", 200, []string{"dev  dev build \u00b7 upstream v0.4.0", "upgrade ws"}, []string{"available"}},
+		{"unparseable", "abc123", "v0.4.0", 200, []string{"dev build \u00b7 upstream v0.4.0", "upgrade ws"}, []string{"available"}},
 		{"failed", "v0.3.0", "", 500, []string{"check failed", "500"}, []string{"available"}},
 		{"dev failed", "dev", "", 500, []string{"dev build"}, []string{"available", "upstream v"}},
 	}

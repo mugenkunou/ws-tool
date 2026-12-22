@@ -254,7 +254,8 @@ func (m LoadedMsg) rows() []Row {
 	}
 
 	add(groupVersions, m.versionRow(m.Report.WS, m.Info.Version))
-	add(groupVersions, hints("ws", m.Report.WS.State == versions.StateOutdated, m.WSUpgrade)...)
+	// A dev build cannot be compared, so it is always offered the release.
+	add(groupVersions, hints("ws", m.Report.WS.State == versions.StateOutdated || m.Report.WS.State == versions.StateDev, m.WSUpgrade)...)
 	add(groupVersions, m.versionRow(m.Report.AgentTmux, ""))
 	switch m.Report.AgentTmux.State {
 	case versions.StateOutdated, versions.StateNotInstalled, versions.StateTooOld:

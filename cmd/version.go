@@ -184,7 +184,8 @@ func runVersion(args []string, globals globalFlags, stdout, stderr io.Writer) in
 	style.KV(out, "Platform", data.Platform, nc)
 	style.KV(out, "Go version", data.GoVersion, nc)
 
-	if rep.WS.State == versions.StateOutdated {
+	// A dev build cannot be compared, so it is always offered the release.
+	if rep.WS.State == versions.StateOutdated || rep.WS.State == versions.StateDev {
 		if exe, err := executablePath(); err == nil {
 			printSteps(out, nc, "upgrade ws", release.WSUpgradeSteps(exe))
 		}

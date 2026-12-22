@@ -224,10 +224,14 @@ func TestVersionRowsByState(t *testing.T) {
 	if ws.State != stateDev || strings.Contains(ws.Note, "update") || !strings.Contains(ws.Note, "local build is dev") || !strings.Contains(ws.Note, "upstream is v1.3.0") {
 		t.Fatalf("dev ws: %+v", ws)
 	}
+	hinted := 0
 	for _, r := range out.rows() {
 		if r.Kind == kindHint {
-			t.Fatalf("a dev build gets no upgrade lines: %+v", r)
+			hinted++
 		}
+	}
+	if hinted == 0 {
+		t.Fatalf("a dev build gets the upgrade lines: %+v", out.rows())
 	}
 	if _, card, _ := out.Card(); len(card.Lines) != 2 || len(card.Issues) != 1 || !strings.Contains(card.Issues[0].Text, "completion") {
 		t.Fatalf("dev is not an update on the card: %q %+v", card.Lines, card.Issues)

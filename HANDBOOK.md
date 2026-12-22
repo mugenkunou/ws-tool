@@ -4439,8 +4439,9 @@ prompt, so they can be copied as they are.
   `make install` put there (a `.ws-source` file beside it) gets one more grey line,
   `or, from your ws-tool checkout: git pull && make install`. ws never replaces its own binary. An
   installed version newer than the latest is up to date.
-- a `dev` or otherwise unparseable installed version is never outdated: `dev build · upstream
-  v0.4.0`, the upstream part when the latest is known.
+- a `dev` or otherwise unparseable installed version is never outdated, but it cannot be compared,
+  so it always gets the `upgrade ws` block. Its status is `dev build · upstream v0.4.0`, the upstream
+  part when the latest is known.
 - `latest not checked yet` when nothing is cached, or `check failed: <reason>` when the last lookup
   failed. While the cache is empty or stale the output ends with `run 'ws version --check' to look up
   the latest versions now`.
@@ -4834,7 +4835,7 @@ homes are one row each.
 - **Versions.** `ws` and `agent-tmux`: installed version, state and note. `current` shows the latest;
   `outdated` is amber with a `⚠` and `update available: <latest>`; `dev` says the local build is a dev
   build and names the upstream release, and is never "update available"; `not installed` and `too old`
-  (agent-tmux) are amber. An outdated ws, and an agent-tmux that is outdated, missing or too old,
+  (agent-tmux) are amber. An outdated or `dev` ws, and an agent-tmux that is outdated, missing or too old,
   add `upgrade` rows with the CLI's lines (`git pull && make install` or the release page for ws; the
   agent-tmux install lines). `check for updates now` runs the same lookup as `ws version --check` off
   the UI thread and toasts the outcome. The screen reads the cache on load and takes every
