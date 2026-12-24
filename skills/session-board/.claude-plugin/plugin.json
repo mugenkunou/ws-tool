@@ -1,0 +1,6 @@
+{
+  "name": "session-board",
+  "version": "0.3.0",
+  "description": "A pane beside the chat: what the agent does now, what needs your attention, where it works and what it changed.",
+  "types": "./types/index.d.ts"
+}

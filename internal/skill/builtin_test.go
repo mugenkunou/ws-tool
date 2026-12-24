@@ -1,10 +1,14 @@
 package skill
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/mugenkunou/ws-tool/skills"
 )
 
 // builtins replaces the embedded skills with a fake shelf and points the
@@ -55,6 +59,37 @@ func TestEmbeddedShelfExtracts(t *testing.T) {
 		if s.Broken {
 			t.Errorf("built-in %s was not extracted", s.Name)
 		}
+	}
+}
+
+func TestEmbeddedPluginManifestIsTheOnlyDotfile(t *testing.T) {
+	const manifest = "session-board/.claude-plugin/plugin.json"
+	found := false
+	err := fs.WalkDir(skills.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if p == manifest {
+			found = true
+		}
+		if strings.Contains("/"+p, "/.") && !strings.HasSuffix(p, "/.claude-plugin/plugin.json") {
+			t.Errorf("dotfile embedded: %s", p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found {
+		t.Errorf("%s is not embedded", manifest)
+	}
+	home := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	if err := Refresh(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ManagedRoot(home), filepath.FromSlash(manifest))); err != nil {
+		t.Error(err)
 	}
 }
 

@@ -9,5 +9,10 @@ import "embed"
 // before any skill folder exists; entries that are not a folder with a
 // SKILL.md (this file, README.md) are skipped by internal/skill.
 //
-//go:embed *
+// "*" leaves out dotfiles inside the folders. A skill that is also a Claude
+// Code plugin needs its manifest, so the second pattern adds that one file.
+// "all:*" would also ship .gitignore and the types Claude Code generates in
+// .claude-plugin/ of a checkout.
+//
+//go:embed * */.claude-plugin/plugin.json
 var FS embed.FS
