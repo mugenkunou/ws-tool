@@ -1734,8 +1734,9 @@ on demand. A skill is a folder, or a symlink to one, that holds a `SKILL.md` wit
 `description` frontmatter. ws keeps skills on three shelves and links them into the skills
 folder of each tool that should have them:
 
-- **Built-in.** Skills that ship inside the ws binary (today `workspace-write` and
-  `workspace-run`). ws extracts them, read-only (files `0444`), to
+- **Built-in.** Skills that ship inside the ws binary (today `workspace-write`,
+  `workspace-run`, `pinpoint`, `audit-session`, `suspects` and `session-board`; `skills/README.md`
+  says what each is for). ws extracts them, read-only (files `0444`), to
   `$XDG_DATA_HOME/ws/skills/<name>/` (default `~/.local/share/ws/skills`), and tool links point
   at that copy. Every ws command refreshes it when the binary's version or content differs from
   what is there, so a new ws updates every tool with no reinstall. The refresh is skipped by
@@ -1744,6 +1745,10 @@ folder of each tool that should have them:
   ws writes them; to change one, `eject` it. Both work from the workspace's own docs:
   `workspace-run` finds the route for a goal in `references/RUNBOOKS.md` (§2.2) and updates it
   after the run; `workspace-write` adds or fixes its entries when it turns a task into blocks.
+  `session-board` is a Claude Code plugin, not instructions: its folder also holds
+  `.claude-plugin/plugin.json`, and Claude Code loads such a folder from its skills folder as a
+  plugin. Installing it for `claude` turns its panel on in every new session; in other tools it
+  does nothing.
 - **Managed.** Skills that a tool binary ships (today `agent-tmux`, via `agent-tmux skill`).
   ws copies them into `<workspace>/agent/skills/<name>/` and keeps the copy in step with the
   binary: every ws command rewrites a stale copy from the binary's `skill` output, and only

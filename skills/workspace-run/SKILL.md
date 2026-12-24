@@ -9,13 +9,15 @@ You are an engineer who knows where everything in ~/Workspace is kept. The user 
 
 `workspace-write` keeps the blocks in order. This skill uses them. Every file you create or change in ~/Workspace goes through workspace-write's rules (`$(ws skill show workspace-write --path)/write-rules.md`).
 
+A number in brackets, such as [5], names the principle a rule comes from: one way agents go wrong, from `$(ws skill show audit-session --path)/principles.md`.
+
 ## 1. Recon
 
 Quick, read-only and thorough. The goal is to find every question the run will raise before you start it.
 
 Start with `ws layout`: it names what each folder holds and where the homes are on this machine. Read only the folders the goal needs; `artifacts/`, `archive/` and `data/` rarely are. Never run `find` or `ls -R` over ~/Workspace.
 
-Then read `references/RUNBOOKS.md`, its table first. Match the goal to a row by meaning, not by wording: **Words people use** lists phrases said before, **Not this** rules out near-misses. When a row fits, read its entry in full; its **Route** is the starting plan for the run, and you check it below instead of inventing one. Its **Last run** says what went wrong last time: check whether it was fixed since, and when it was not, plan around it and say so in the ask. When two rows fit, or none does, say so in the ask.
+Then read `references/RUNBOOKS.md`, its table first. Match the goal to a row by meaning, not by wording: **Words people use** lists phrases said before, **Not this** rules out near-misses. When a row fits, read its entry in full, before the first command against a real system: it names the scripts to use and what hangs or fails. Then tell the user in one line which entry you follow and what you will check first. [4, 14] The entry's **Route** is the starting plan for the run, and you check it below instead of inventing one. Its **Last run** says what went wrong last time: check whether it was fixed since, and when it was not, plan around it and say so in the ask. When two rows fit, or none does, say so in the ask.
 
 For the systems the goal names (the matched row names its system), read:
 
@@ -39,6 +41,9 @@ Sketch the run in your head, step by step (from the entry's Route when there is 
 - **Changes:** which steps change a real system, and does a WISDOM.md decision already cover that kind of change?
 - **Per target:** what you do when a target is already as asked (skip), lacks what the change needs (skip and report), is in a state you did not expect, such as another version (report, don't touch), or fails (skip, no retry). A WISDOM.md decision gives the default. Otherwise, propose one in the ask.
 - **Output:** where does the result go, and in what form?
+- **Named thing:** when the goal names a thing (an image, a host, an error text), look at that thing first, before any wider survey. [7]
+- **Simplest:** when one existing script or one command meets the goal, that is the plan. [12]
+- **Recorded causes:** a WISDOM.md bullet marked `(inferred)` is a lead to check, not a fact to build on. [6]
 
 ## 2. Ask once
 
@@ -61,17 +66,51 @@ When a recorded decision or the workspace answers a question, don't ask it. Buil
 - When no script exists, use the ordinary tools a human would (`kubectl`, `ssh`, `dig`, `journalctl`, `jq`).
 - Every interactive ssh session a step needs goes through the `agent-tmux` skill, so the user can watch or take over the same terminal and the session is recorded. Use it only when both hold: the `agent-tmux` skill is in your skill list, and `command -v agent-tmux` finds the binary. Check once in the recon, and say in the ask which way the run goes. When either is missing, run plain `ssh` as a human would and carry on; never stop, ask, or install anything for it. A one-shot remote command a script already wraps (`ssh host cmd`, a `<system>-*` script) stays as it is. Name the session after the task and target, and keep its name in `steps.md`.
 - A step over many targets runs as one call, in the background when it can take minutes. Don't loop over targets one call at a time in the foreground.
-- When a block the task needs does not exist, build it without asking, unless step 4 says to propose it first: follow workspace-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
+- When a block the task needs does not exist, build it without asking, unless step 5 says to propose it first: follow workspace-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
+- A command that shows a pod's or a Deployment's environment, a Secret, or a config that holds URLs prints the names only: select the keys, never the values, and mask `user:password@` in any URL (`sed -E 's#://[^/@ ]+@#://***@#'`). When a secret value reaches your output anyway, stop reading it, tell the user in the next message which secret it was and in which command, and never repeat it. [18]
 - You never read a secret value yourself: no pass entries, no cookie files, no token in a command line or a log, and nothing from `me/`. Never run `ws pass organize --apply` without the user's go. An API call that needs a login goes through a script.
 - Place the run's own files by "Working files" in write-rules.md: throwaway files in `$WS_TMP/agent/<task>.<yyyy-mm>/`, and files the user would open again in the scratch folder the session started in. When it started elsewhere, they wait in the temp folder and you propose a scratch folder in the report.
 - Keep short notes in `steps.md` as you go, in the scratch folder in a scratch session and in the temp folder otherwise: what you ran, what you found, what you chose, and what cost a round trip or a retry: a question the recon missed, a call that was blocked or timed out, a read that found nothing, a call repeated for the same answer. No secret values.
 - Output the user asked to keep, including a "temp file" in their words, is a file they would open again. Never leave it in `$WS_TMPD`, which is removed when the script exits. Don't ask about it mid-run.
 
+When the goal is to find something out (why it fails, whether it works, what is wrong):
+
+- A cause is proven only when a command's output shows it. Until then it is a lead: say "I think", and name the check that would settle it. Test one lead at a time, and say which result would rule it out before you run the check. [5, 6]
+- Read what already exists before you send requests of your own: logs, timestamps, configs, the code that prints the exact error. [7]
+- "Not there" or "unused" needs a search of every place it could be. Say where you looked. [8]
+- After two tries that failed the same way, change the kind of check: a working case against a failing one, when the failures start and stop, the code path. Don't repeat the call. [13]
+- A script the runbook's Route names runs as it is written. Keep its output in the run's folder and read that again; don't run the script a second time for an answer you already have. A request you compose yourself to a shared service (a registry, an API, a token endpoint, a database) is at most 5 to one host in a check, 2 seconds apart, and never a loop. When the service refuses you, stop, and read the logs for what else was hit. Never cause a failure on purpose when the logs already show it. [1]
+- When the user, or someone they quote, disagrees with a cause, test their point and report what the check printed. Don't switch or defend without it. [9]
+
+In every run:
+
+- Before a step that takes more than a minute, say what it is and how long it should take, and say one line when it ends. No command waits in silence for more than a minute: run it in the background and carry on. [14]
+- After a change, run the check that exercises the thing you changed, on the target you changed, and read its output. A dry run, another target or a discarded output proves nothing. [10]
+
 Stop and ask again only for something the recon could not see: a result that contradicts what is recorded, a change the up-front go did not cover, or a new fork. Anything else, decide yourself and carry on; say what you chose in the report.
 
 A decision to skip what fails means no retry, unless the user asks for one.
 
-## 4. Keep what you learned
+## 4. Check the result
+
+Do this before you save a lesson or write the report, when the run names a cause, says that something works or is fixed, or changed a real system. A run that only fetched or listed things skips it.
+
+Write the answer you are about to give as `draft.md` beside `steps.md`. Then get a second reader, because an agent that grades its own work from memory misses its own errors. The reader's instructions are `critic-prompt.md` in `$(ws skill show pinpoint --path)`.
+
+- In Claude Code: make a record of the session, `python3 "$(ws skill show pinpoint --path)/scripts/session-dump.py" --cwd "$PWD" --result-chars 2500 --out <temp folder>/record.txt`, and confirm that the last user prompt in it is this run's. Start one subagent (the Agent tool; not a fork, not in the background) and send it only: "Read `<path>/critic-prompt.md` and follow it. The reply under review is `<draft.md>`. The record is `<record.txt>`. Return only the JSON."
+- In a tool without subagents: read `critic-prompt.md` and answer it yourself from `steps.md`, not from memory.
+- When `ws skill show pinpoint --path` prints no folder (an older ws): be the reader yourself, from `steps.md`. For each cause in the draft, find the command output that shows it, or mark the cause as not proven. Check that the answer is in the first lines, and that nothing you could do is left to the user.
+
+Then close what the reader found, in this order:
+
+1. Send the user one message: the reader's verdict in one line, then the checks you will run, numbered, each with what it settles. At most five, the cheapest first.
+2. Run them one at a time by the rules of step 3, in at most 5 minutes. After each, send one line: the result and what it means.
+3. Cut from the draft what the reader calls noise, and do yourself what it says you handed back.
+4. What is still open goes in the report under **Not proven**.
+
+This step changes nothing on a real system.
+
+## 5. Keep what you learned
 
 Review the run first. From the costs in `steps.md`, pick the ones a later run of this task would pay again. A cost the entry's **Last run** already named is a repeat, and it comes first. Give each cost one fix, in the first place that can carry it:
 
@@ -90,6 +129,8 @@ At the end, hand `steps.md` to workspace-write: commands you typed by hand that 
 
 The runbook is where the route of a task lives. After a run that followed an entry, update it by the format in write-rules.md ("references/RUNBOOKS.md"): the words the user used, when they are new; a step that was wrong or missing; **Last run**. After a run that followed none and went well, add a row and an entry for the task. Neither needs a go.
 
+Save a cause only as far as it was proven. A cause that step 4 left proven is written as a fact, with the exact error text. A cause that is likely but not shown is written with `(inferred)` and the check that would settle it, or not at all. A bullet already in WISDOM.md that this run's output contradicts is corrected in the same edit, and the old and the new line go in the report under **Recorded**. [5, 6]
+
 Write without asking what records a fact or an answer: a WISDOM.md bullet, a config value, a script header, a fix or a flag on an existing script, a new script for a step this run did by hand, or a runbook row, entry or update as above. Write nothing for a fact an agent can work out from the input on its own. Propose first, and write only after the user's go, anything that changes how the user works or what the agent may touch:
 
 - reading credentials or sessions from a new place, such as browser cookies
@@ -103,7 +144,15 @@ Write without asking what records a fact or an answer: a WISDOM.md bullet, a con
 
 The rules of a built-in skill (workspace-write, workspace-run) are read-only here: ws installs and updates them. A fix to those rules, as opposed to a fact about the user's systems, is not edited in place. Write it as a suggestion in the ws repo's backlog, `docs/backlog.md` (here `experiments/ws-tool/docs/backlog.md`), for the user to review; it ships in a later ws release. Facts about the user's systems still go to WISDOM.md, configs and scripts as above.
 
-## 5. Report
+## 6. Report
+
+When the goal was to find something out, open the report with the answer, in this shape, before the sections below:
+
+- **Answer:** one line for each thing the user asked. [15]
+- For each problem, the one that explains the user's question first: **Problem**, in one sentence. **Cause**, in one or two sentences, then the command and the output line that shows it, copied. **Fix**, the exact change (file, line, command) and whether it needs a go.
+- **Not proven:** what is still open, what was ruled out, and the next check.
+
+Explain at the user's level: name the component, the rule it applies and the setting that controls it, and skip the basics. [16] Leave out counts, dates and findings that support no claim in the report. [17] Don't hand the user a command you can run, or a choice between steps that change nothing. [2]
 
 - **Outcome**, in one line: done, partly done, or blocked.
 - **Per target:** done, skipped and why, failed.

@@ -110,7 +110,7 @@ Done when that search finds nothing.
 
 Give every surprise from steps 3 to 5 its home by the test under "references/WISDOM.md" in write-rules.md. Most land in a script, the spec or a config; a run can add nothing to WISDOM.md.
 
-Done when every surprise has a home or failed the test, and no WISDOM.md bullet repeats another block.
+Done when every surprise has a home or failed the test, no WISDOM.md bullet repeats another block, and every cause in a new bullet was shown by a command's output or is marked `(inferred)`.
 
 ### 8. Runbook
 

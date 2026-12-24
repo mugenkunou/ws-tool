@@ -117,6 +117,7 @@ Format:
 - One `## <system or tool>` section each (`## dns`, `## k8s`, `## python`), in alphabetical order.
 - One bullet per lesson, with no prefix: the fact, then what to do. As short as it can be without losing information. No story. Add a date only when the fact can expire.
 - A lesson that touches two systems goes under the one you act on, and its text names the other.
+- A lesson that names a cause says how sure it is. Write it as a fact only when a command's output showed the cause. Otherwise mark it `(inferred)` and name the check that would settle it; a later run treats `(inferred)` as a lead to check.
 - Read the whole file before adding. Update a bullet that already covers the lesson, and fix or remove one that has gone stale.
 
 ## references/RUNBOOKS.md
