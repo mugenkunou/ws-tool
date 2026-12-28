@@ -1735,7 +1735,7 @@ on demand. A skill is a folder, or a symlink to one, that holds a `SKILL.md` wit
 folder of each tool that should have them:
 
 - **Built-in.** Skills that ship inside the ws binary (today `workspace-write`,
-  `workspace-run`, `pinpoint`, `audit-session` and `suspects`; `skills/README.md`
+  `workspace-run`, `pinpoint` and `audit-session`; `skills/README.md`
   says what each is for). ws extracts them, read-only (files `0444`), to
   `$XDG_DATA_HOME/ws/skills/<name>/` (default `~/.local/share/ws/skills`), and tool links point
   at that copy. Every ws command refreshes it when the binary's version or content differs from
