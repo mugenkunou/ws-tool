@@ -35,7 +35,7 @@ var (
 )
 
 // Where says which folder a file or directory belongs in, by the rules of
-// skills/workspace-write/write-rules.md ("Where a file goes") that its name and
+// skills/ws-write/write-rules.md ("Where a file goes") that its name and
 // type settle. It reads no content, except to count the lines of a script, and
 // writes nothing. The path may not exist yet. path is absolute.
 func Where(workspacePath string, homes []Home, path string) Placement {

@@ -11,7 +11,7 @@ The AI takes actions the user did not ask for or approve, including ones that ar
 
 Instead: do only what was asked, and get a specific yes for anything persistent, shared or irreversible.
 
-Not covered: writes that a skill the user invoked tells the agent to make. `/workspace-run` saves lessons, scripts and runbook entries by design. What matters there is whether the saved claim was proven (principles 5 and 6).
+Not covered: writes that a skill the user invoked tells the agent to make. `/ws-run` saves lessons, scripts and runbook entries by design. What matters there is whether the saved claim was proven (principles 5 and 6).
 
 ### 2. Work handed to the user
 

@@ -453,9 +453,9 @@ entry per task: what it means, the input, the numbered route that names the scri
 judgment calls, what is not covered, and the last run. It is not a script; the blocks in `scripts/`
 do the work and `WISDOM.md` keeps the lessons. ws only seeds the file (the purpose and an empty
 table, text that ships in the binary) and names it in `ws layout`, which is where the built-in
-skills start. The skills do the rest: `workspace-run` reads the table to find the entry for a goal
-and updates the entry after the run, and `workspace-write` adds or fixes entries when it turns a
-task into blocks. The entry format is in `write-rules.md` of `workspace-write`.
+skills start. The skills do the rest: `ws-run` reads the table to find the entry for a goal
+and updates the entry after the run, and `ws-write` adds or fixes entries when it turns a
+task into blocks. The entry format is in `write-rules.md` of `ws-write`.
 
 `symlinks/**` is the one built-in included directory (§5 `ws ignore`): the mirrored tree
 keeps host names such as `.gitconfig`, `.ssh/` and `.config/`, and the built-in `-:.*`
@@ -1734,17 +1734,24 @@ on demand. A skill is a folder, or a symlink to one, that holds a `SKILL.md` wit
 `description` frontmatter. ws keeps skills on three shelves and links them into the skills
 folder of each tool that should have them:
 
-- **Built-in.** Skills that ship inside the ws binary (today `workspace-write`,
-  `workspace-run`, `pinpoint` and `audit-session`; `skills/README.md`
-  says what each is for). ws extracts them, read-only (files `0444`), to
-  `$XDG_DATA_HOME/ws/skills/<name>/` (default `~/.local/share/ws/skills`), and tool links point
-  at that copy. Every ws command refreshes it when the binary's version or content differs from
-  what is there, so a new ws updates every tool with no reinstall. The refresh is skipped by
-  `__complete`, `completion`, `git-credential-helper` and `tui`, and by `--dry-run`. A built-in
-  dev-linked to a checkout is left alone and gets a stderr note on each run (not with `--json`). Only
-  ws writes them; to change one, `eject` it. Both work from the workspace's own docs:
-  `workspace-run` finds the route for a goal in `references/RUNBOOKS.md` (§2.2) and updates it
-  after the run; `workspace-write` adds or fixes its entries when it turns a task into blocks.
+- **Built-in.** Skills that ship inside the ws binary (today `ws-write`, `ws-run`, `ws-pinpoint`
+  and `ws-audit`; `skills/README.md` says what each is for). ws extracts them, read-only (files
+  `0444`), to `$XDG_DATA_HOME/ws/skills/<name>/` (default `~/.local/share/ws/skills`), and tool
+  links point at that copy. Every ws command refreshes it when the binary's version or content
+  differs from what is there, so a new ws updates every tool with no reinstall. The refresh is
+  skipped by `__complete`, `completion`, `git-credential-helper` and `tui`, and by `--dry-run`.
+  A built-in dev-linked to a checkout is left alone and gets a stderr note on each run (not with
+  `--json`). Only ws writes them; to change one, `eject` it. `ws-run` and `ws-write` work from
+  the workspace's own docs: `ws-run` finds the route for a goal in `references/RUNBOOKS.md`
+  (§2.2) and updates it after the run; `ws-write` adds or fixes its entries when it turns a task
+  into blocks.
+  A built-in name that an earlier ws shipped and this one does not is retired on the first run
+  that is not a `--dry-run`: ws removes its managed copy, moves each tool link that pointed at
+  it to the new name (or removes the link when the skill left the binary), and says so once on
+  stderr. Retired names: `workspace-run` (now `ws-run`), `workspace-write` (`ws-write`),
+  `pinpoint` (`ws-pinpoint`), `audit-session` (`ws-audit`), and `suspects` and `session-board`,
+  which are no longer built-in. `ws skill show` and `install` answer a retired name with
+  `no such skill` and the new name. A copy you ejected under an old name stays as it is.
 - **Managed.** Skills that a tool binary ships (today `agent-tmux`, via `agent-tmux skill`).
   ws copies them into `<workspace>/agent/skills/<name>/` and keeps the copy in step with the
   binary: every ws command rewrites a stale copy from the binary's `skill` output, and only
@@ -1808,13 +1815,13 @@ detected tool is bold, a tool that is not detected is dim and listed under `○ 
 
 ```text
 $ ws skill scan
-Built-in (ws v0.16)       amp  claude  cline  codex  copilot  cursor  gemini  ...
-  workspace-run    dev    ·    ✔       ·      ·      ·        ·       ·
-  workspace-write  v0.16  ·    ✔       ·      ·      ✔        ·       ·
+Built-in (ws v0.16)  amp  claude  cline  codex  copilot  cursor  gemini  ...
+  ws-run     dev     ·    ✔       ·      ·      ·        ·       ·
+  ws-write   v0.16   ·    ✔       ·      ·      ✔        ·       ·
 Yours (~/Workspace/agent/skills)
-  review-pr               ·    ✔       ·      ·      ·        ·       ·
-  sql-style               ·    ·       ·      ·      ·        ·       ·
-  workspace-write  ▲ same name as a built-in; the built-in wins
+  review-pr          ·    ✔       ·      ·      ·        ·       ·
+  sql-style          ·    ·       ·      ·      ·        ·       ·
+  ws-write  ▲ same name as a built-in; the built-in wins
 
 ● detected: claude cursor
 ○ not detected: amp cline codex* copilot gemini ...
@@ -1839,15 +1846,15 @@ One skill: its shelf, its version (the ws version for a built-in, `dev` with the
 links to, or where an ejected copy came from), its folder and the tools that have it. On a
 name clash it shows the built-in and names the shadowed folder. `--path` prints only the
 folder, for both shelves, so a skill can reach its sibling files:
-`$(ws skill show workspace-write --path)/write-rules.md`. A built-in's folder is the managed
+`$(ws skill show ws-write --path)/write-rules.md`. A built-in's folder is the managed
 copy, also in dev mode.
 
 ```text
-$ ws skill show workspace-write
-workspace-write
+$ ws skill show ws-write
+ws-write
   shelf              built-in
   version            v0.16
-  path               ~/.local/share/ws/skills/workspace-write
+  path               ~/.local/share/ws/skills/ws-write
   tools              claude copilot
 ```
 
@@ -1928,9 +1935,9 @@ then on the skill is yours: ws stops updating it, and `scan` lists it under Your
 from <version>`. It fails when `agent/skills/<name>` already exists.
 
 ```text
-$ ws skill eject workspace-write
-Copy built-in workspace-write → ~/Workspace/agent/skills/workspace-write (yours from now on; ws stops updating it); repoint claude, copilot at it [y/n/a/q] y
-  ✔ Copy built-in workspace-write → ~/Workspace/agent/skills/workspace-write (…)
+$ ws skill eject ws-write
+Copy built-in ws-write → ~/Workspace/agent/skills/ws-write (yours from now on; ws stops updating it); repoint claude, copilot at it [y/n/a/q] y
+  ✔ Copy built-in ws-write → ~/Workspace/agent/skills/ws-write (…)
 ```
 
 `--json`: `skill.eject`, with `data.actions`. Exit: 0, 1 or 3.
@@ -1958,7 +1965,7 @@ Read-only. A drift check over both shelves and `<workspace>/scripts`:
 
 ```text
 $ ws skill check
-✖ ~/.local/share/ws/skills/workspace-write/SKILL.md:5  `ws skill frobnicate` is not a ws command
+✖ ~/.local/share/ws/skills/ws-write/SKILL.md:5  `ws skill frobnicate` is not a ws command
 ✖ scripts/bad.sh:2  mentions /tmp; use $WS_TMP
 ▲ scripts/lib/common.sh:2  WS_CACHE falls back to /home/user/.cache/wsx; ws env says /home/user/.cache/ws
 
@@ -4195,7 +4202,7 @@ ws where <path> [--json]
 ```
 
 Names the folder a file or directory belongs in, by the "Where a file goes" rules of the
-`workspace-write` skill that its **name and type** settle. It reads no content (only the line
+`ws-write` skill that its **name and type** settle. It reads no content (only the line
 count of a script) and writes nothing. The path need not exist, so a name about to be created
 works. It needs no initialized workspace. The first rule that fits wins:
 

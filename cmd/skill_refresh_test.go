@@ -11,10 +11,10 @@ import (
 func TestRunRefreshesBuiltins(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
-	if code, out, errOut := e.run("y\n", "skill", "install", "workspace-write", "--tool", "claude"); code != 0 {
+	if code, out, errOut := e.run("y\n", "skill", "install", "ws-write", "--tool", "claude"); code != 0 {
 		t.Fatalf("install: %d %s%s", code, out, errOut)
 	}
-	managedFile := filepath.Join(e.managed("workspace-write"), "SKILL.md")
+	managedFile := filepath.Join(e.managed("ws-write"), "SKILL.md")
 	if err := os.Remove(managedFile); err != nil {
 		t.Fatal(err)
 	}
@@ -83,19 +83,19 @@ func TestRunNotesDevLink(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
 	src := t.TempDir()
-	checkout := filepath.Join(src, "skills", "workspace-write")
+	checkout := filepath.Join(src, "skills", "ws-write")
 	if err := os.MkdirAll(checkout, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(checkout, "SKILL.md"), []byte("live"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errOut := e.run("y\n", "skill", "install", "--dev="+src, "workspace-write"); code != 0 {
+	if code, out, errOut := e.run("y\n", "skill", "install", "--dev="+src, "ws-write"); code != 0 {
 		t.Fatalf("install --dev: %d %s%s", code, out, errOut)
 	}
 
 	code, _, errOut := e.run("", "layout")
-	if code != 0 || !strings.Contains(errOut, "workspace-write runs from "+checkout) || !strings.Contains(errOut, "dev link") {
+	if code != 0 || !strings.Contains(errOut, "ws-write runs from "+checkout) || !strings.Contains(errOut, "dev link") {
 		t.Fatalf("no dev-link note: %d %s", code, errOut)
 	}
 	if _, _, errOut := e.run("", "--json", "layout"); strings.Contains(errOut, "dev link") {

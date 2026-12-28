@@ -7,7 +7,7 @@
 Without a session, the most recently modified transcript of the folder is used.
 Line format and turn numbers match build-dumps.py. Differences: more of each
 tool call and result is kept (start and end), failures are marked, messages the
-user sent while the AI was working are shown, and a trailing /audit-session
+user sent while the AI was working are shown, and a trailing /ws-audit
 turn is left out. Subagent (sidechain) lines are skipped.
 The transcript used is printed on stderr as "transcript: PATH".
 """
@@ -103,7 +103,7 @@ def command_of(t):
 
 
 def is_audit(turn):
-    return bool(re.match(r"/(?:[\w-]+:)?audit-session\b", turn["prompt"].strip()))
+    return bool(re.match(r"/(?:[\w-]+:)?(?:ws-audit|audit-session)\b", turn["prompt"].strip()))
 
 
 def parse(path):

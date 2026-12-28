@@ -56,7 +56,7 @@ func hasMessage(got []string, want string) bool {
 
 func TestCheckFindsDrift(t *testing.T) {
 	builtins(t, "v1", map[string]string{
-		"workspace-write/SKILL.md": "Run `ws skill show workspace-write --path` and `ws skill frobnicate`.\n",
+		"ws-write/SKILL.md": "Run `ws skill show ws-write --path` and `ws skill frobnicate`.\n",
 	})
 	home, ws := env(t)
 	if err := Refresh(home); err != nil {

@@ -95,6 +95,7 @@ func Load(e env.Env) tea.Cmd {
 			return LoadedMsg{Err: err}
 		}
 		_ = skill.Refresh(home) // a failure shows as a broken built-in row
+		_, _ = skill.Retire(home)
 		entries, err := skill.Entries(home, e.Paths.Workspace)
 		return LoadedMsg{Home: home, Entries: entries, Err: err}
 	}

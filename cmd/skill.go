@@ -69,6 +69,29 @@ func refreshBuiltins(home string, stderr io.Writer) {
 	}
 }
 
+// retireBuiltins clears what an earlier ws left under a built-in name this ws
+// does not ship, and moves the tool links to the new name (see skill.Retire).
+// It says so once, also with --json and --quiet: after that run nothing is
+// left to tell.
+func retireBuiltins(home string, stderr io.Writer) {
+	notes, err := skill.Retire(home)
+	if err != nil {
+		fmt.Fprintf(stderr, "warning: %v\n", err)
+	}
+	for _, note := range notes {
+		fmt.Fprintf(stderr, "note: %s\n", note)
+	}
+}
+
+// noSuchSkill is the message for a name on no shelf. It says what became of a
+// retired built-in.
+func noSuchSkill(name string) string {
+	if hint := skill.RetiredHint(name); hint != "" {
+		return fmt.Sprintf("no such skill: %s (%s)", name, hint)
+	}
+	return "no such skill: " + name
+}
+
 // skillsSkipped are the commands that never touch the skill folders: they run
 // on every prompt, every completion or every git call, or they own the screen.
 var skillsSkipped = map[string]bool{
@@ -80,11 +103,12 @@ var skillsSkipped = map[string]bool{
 
 // keepSkillsCurrent runs before every command except the skipped ones. A new
 // ws binary must update the skills without a second step, so it refreshes the
-// built-ins and the stale copies of tool binaries (agent/skills/<name> with a
-// .ws-provider marker). It never adds a copy: `ws skill install --providers`
-// does that. It then tells the user about built-ins that are dev-linked to a
-// checkout, which a refresh leaves alone. --dry-run writes nothing; --json and
-// --quiet print no note.
+// built-ins, retires the names it no longer ships, and refreshes the stale
+// copies of tool binaries (agent/skills/<name> with a .ws-provider marker). It
+// never adds a copy: `ws skill install --providers` does that. It then tells
+// the user about built-ins that are dev-linked to a checkout, which a refresh
+// leaves alone. --dry-run writes nothing; --json and --quiet print no dev-link
+// note.
 func keepSkillsCurrent(command string, globals globalFlags, stderr io.Writer) {
 	if skillsSkipped[command] {
 		return
@@ -95,6 +119,7 @@ func keepSkillsCurrent(command string, globals globalFlags, stderr io.Writer) {
 	}
 	if !globals.dryRun {
 		refreshBuiltins(home, stderr)
+		retireBuiltins(home, stderr)
 		if workspacePath, configPath, err := resolveWorkspacePaths(globals); err == nil && workspace.ConfigExists(configPath) {
 			refreshProviderCopies(workspacePath, globals, stderr)
 		}
@@ -515,7 +540,7 @@ func runSkillInstall(args []string, globals globalFlags, stdin io.Reader, stdout
 		for _, n := range names {
 			s, found := skill.Find(skills, n)
 			if !found {
-				fmt.Fprintf(stderr, "no such skill: %s\n", n)
+				fmt.Fprintln(stderr, noSuchSkill(n))
 				return 1
 			}
 			if s.Offer != "" && s.Offer != skill.OfferReady {
@@ -767,7 +792,7 @@ func runSkillShow(args []string, globals globalFlags, stdout, stderr io.Writer, 
 	}
 	s, ok := skill.Find(all, fs.Arg(0))
 	if !ok {
-		fmt.Fprintf(stderr, "no such skill: %s\n", fs.Arg(0))
+		fmt.Fprintln(stderr, noSuchSkill(fs.Arg(0)))
 		return 1
 	}
 	if *pathOnly {

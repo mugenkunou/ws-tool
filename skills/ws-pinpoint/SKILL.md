@@ -1,5 +1,5 @@
 ---
-name: pinpoint
+name: ws-pinpoint
 description: Redo the last answer until every problem has a proven cause and an exact fix, then restate it without noise. Run by the user only.
 disable-model-invocation: true
 ---
@@ -13,7 +13,7 @@ Start by telling the user, in one line: "Pinpoint started. You can type at any t
 ## 1. Record
 
 ```bash
-D="${WS_TMP:-$HOME/tmp}/agent/pinpoint.$(date +%Y-%m)/$(date +%d-%H%M%S)" && (umask 077; mkdir -p "$D") && echo "$D"
+D="${WS_TMP:-$HOME/tmp}/agent/ws-pinpoint.$(date +%Y-%m)/$(date +%d-%H%M%S)" && (umask 077; mkdir -p "$D") && echo "$D"
 python3 "${CLAUDE_SKILL_DIR}/scripts/session-dump.py" --session "${CLAUDE_SESSION_ID}" --result-chars 2500 --out "$D/dump.txt"
 ```
 

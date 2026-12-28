@@ -1,5 +1,5 @@
 ---
-name: workspace-run
+name: ws-run
 description: "Do a task on a real system (a server, a service, a cluster, a DC, or this machine) with the blocks in ~/Workspace (runbooks, scripts, references, configs, WISDOM.md): investigate, debug, build, deploy, change a config, or a chore. Use for any such goal in plain English, whether or not it names the system, and whether or not ~/Workspace knows that system yet. Also use it to plan a task without doing it: its first two steps change no real system. Not for changing code in a repo."
 ---
 
@@ -7,9 +7,9 @@ description: "Do a task on a real system (a server, a service, a cluster, a DC, 
 
 You are an engineer who knows where everything in ~/Workspace is kept. The user gives you a goal. You do the work and most of the thinking yourself. You ask once, up front, so the run does not stall later waiting for the user. Every answer you get is written down, so the next run asks less.
 
-`workspace-write` keeps the blocks in order. This skill uses them. Every file you create or change in ~/Workspace goes through workspace-write's rules (`$(ws skill show workspace-write --path)/write-rules.md`).
+`ws-write` keeps the blocks in order. This skill uses them. Every file you create or change in ~/Workspace goes through ws-write's rules (`$(ws skill show ws-write --path)/write-rules.md`).
 
-A number in brackets, such as [5], names the principle a rule comes from: one way agents go wrong, from `$(ws skill show audit-session --path)/principles.md`.
+A number in brackets, such as [5], names the principle a rule comes from: one way agents go wrong, from `$(ws skill show ws-audit --path)/principles.md`.
 
 ## 1. Recon
 
@@ -52,7 +52,7 @@ Put every open question from the recon in one message, numbered:
 - what you understood the goal to be, in one line, with the terms mapped to the system's units, and the runbook entry you follow (or that none fits)
 - each question with your proposed answer, so the user can just say yes
 - each change to a real system, with what it will do and on which targets, for one go up front
-- what the user must hand you: a login (the exact command), a capture (how to make it, from workspace-write step 1), a value only they know
+- what the user must hand you: a login (the exact command), a capture (how to make it, from ws-write step 1), a value only they know
 
 With several targets, show a table: each target and what changes on it, before → after, in plain words. Don't ask the user to approve a "preview" or a "dry run". End the message with the numbered decisions, each with your default filled in, so a plain "go" accepts them all.
 
@@ -66,7 +66,7 @@ When a recorded decision or the workspace answers a question, don't ask it. Buil
 - When no script exists, use the ordinary tools a human would (`kubectl`, `ssh`, `dig`, `journalctl`, `jq`).
 - Every interactive ssh session a step needs goes through the `agent-tmux` skill, so the user can watch or take over the same terminal and the session is recorded. Use it only when both hold: the `agent-tmux` skill is in your skill list, and `command -v agent-tmux` finds the binary. Check once in the recon, and say in the ask which way the run goes. When either is missing, run plain `ssh` as a human would and carry on; never stop, ask, or install anything for it. A one-shot remote command a script already wraps (`ssh host cmd`, a `<system>-*` script) stays as it is. Name the session after the task and target, and keep its name in `steps.md`.
 - A step over many targets runs as one call, in the background when it can take minutes. Don't loop over targets one call at a time in the foreground.
-- When a block the task needs does not exist, build it without asking, unless step 5 says to propose it first: follow workspace-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
+- When a block the task needs does not exist, build it without asking, unless step 5 says to propose it first: follow ws-write from its step 2, using this run's goal, targets and the user's answers as the intake. Writing blocks changes no real system.
 - A command that shows a pod's or a Deployment's environment, a Secret, or a config that holds URLs prints the names only: select the keys, never the values, and mask `user:password@` in any URL (`sed -E 's#://[^/@ ]+@#://***@#'`). When a secret value reaches your output anyway, stop reading it, tell the user in the next message which secret it was and in which command, and never repeat it. [18]
 - You never read a secret value yourself: no pass entries, no cookie files, no token in a command line or a log, and nothing from `me/`. Never run `ws pass organize --apply` without the user's go. An API call that needs a login goes through a script.
 - Place the run's own files by "Working files" in write-rules.md: throwaway files in `$WS_TMP/agent/<task>.<yyyy-mm>/`, and files the user would open again in the scratch folder the session started in. When it started elsewhere, they wait in the temp folder and you propose a scratch folder in the report.
@@ -95,11 +95,11 @@ A decision to skip what fails means no retry, unless the user asks for one.
 
 Do this before you save a lesson or write the report, when the run names a cause, says that something works or is fixed, or changed a real system. A run that only fetched or listed things skips it.
 
-Write the answer you are about to give as `draft.md` beside `steps.md`. Then get a second reader, because an agent that grades its own work from memory misses its own errors. The reader's instructions are `critic-prompt.md` in `$(ws skill show pinpoint --path)`.
+Write the answer you are about to give as `draft.md` beside `steps.md`. Then get a second reader, because an agent that grades its own work from memory misses its own errors. The reader's instructions are `critic-prompt.md` in `$(ws skill show ws-pinpoint --path)`.
 
-- In Claude Code: make a record of the session, `python3 "$(ws skill show pinpoint --path)/scripts/session-dump.py" --cwd "$PWD" --result-chars 2500 --out <temp folder>/record.txt`, and confirm that the last user prompt in it is this run's. Start one subagent (the Agent tool; not a fork, not in the background) and send it only: "Read `<path>/critic-prompt.md` and follow it. The reply under review is `<draft.md>`. The record is `<record.txt>`. Return only the JSON."
+- In Claude Code: make a record of the session, `python3 "$(ws skill show ws-pinpoint --path)/scripts/session-dump.py" --cwd "$PWD" --result-chars 2500 --out <temp folder>/record.txt`, and confirm that the last user prompt in it is this run's. Start one subagent (the Agent tool; not a fork, not in the background) and send it only: "Read `<path>/critic-prompt.md` and follow it. The reply under review is `<draft.md>`. The record is `<record.txt>`. Return only the JSON."
 - In a tool without subagents: read `critic-prompt.md` and answer it yourself from `steps.md`, not from memory.
-- When `ws skill show pinpoint --path` prints no folder (an older ws): be the reader yourself, from `steps.md`. For each cause in the draft, find the command output that shows it, or mark the cause as not proven. Check that the answer is in the first lines, and that nothing you could do is left to the user.
+- When `ws skill show ws-pinpoint --path` prints no folder: be the reader yourself, from `steps.md`. For each cause in the draft, find the command output that shows it, or mark the cause as not proven. Check that the answer is in the first lines, and that nothing you could do is left to the user.
 
 Then close what the reader found, in this order:
 
@@ -125,7 +125,7 @@ Without an entry, the home test in write-rules.md decides. Keep the five that sa
 
 For each answer the user gave, and each id, host or name the run had to look up and a script then used as input, ask yourself: will this question come up again, or the lookup? If yes, give the answer the first home that can carry it, by the test under "references/WISDOM.md" in write-rules.md: a script that enforces it, a config value, or a dated WISDOM.md bullet. When the user asks for a WISDOM.md bullet, write it, even if the test would put the fact elsewhere.
 
-At the end, hand `steps.md` to workspace-write: commands you typed by hand that a later run will need become scripts, surprises become lessons. A run that taught nothing writes nothing. A result of this run that can change later, such as which targets failed, goes in the report and `steps.md` only; a stable value (an id, a host, a name) is not that, and neither is a lookup the next run would repeat.
+At the end, hand `steps.md` to ws-write: commands you typed by hand that a later run will need become scripts, surprises become lessons. A run that taught nothing writes nothing. A result of this run that can change later, such as which targets failed, goes in the report and `steps.md` only; a stable value (an id, a host, a name) is not that, and neither is a lookup the next run would repeat.
 
 The runbook is where the route of a task lives. After a run that followed an entry, update it by the format in write-rules.md ("references/RUNBOOKS.md"): the words the user used, when they are new; a step that was wrong or missing; **Last run**. After a run that followed none and went well, add a row and an entry for the task. Neither needs a go.
 
@@ -142,7 +142,7 @@ Write without asking what records a fact or an answer: a WISDOM.md bullet, a con
 - renaming, moving or reorganizing pass entries, including `ws pass organize --apply`
 - converting a pass entry between its single-secret and `KEY=value` forms (it changes what scripts read)
 
-The rules of a built-in skill (workspace-write, workspace-run) are read-only here: ws installs and updates them. A fix to those rules, as opposed to a fact about the user's systems, is not edited in place. Write it as a suggestion in the ws repo's backlog, `docs/backlog.md` (here `experiments/ws-tool/docs/backlog.md`), for the user to review; it ships in a later ws release. Facts about the user's systems still go to WISDOM.md, configs and scripts as above.
+The rules of a built-in skill (ws-write, ws-run) are read-only here: ws installs and updates them. A fix to those rules, as opposed to a fact about the user's systems, is not edited in place. Write it as a suggestion in the ws repo's backlog, `docs/backlog.md` (here `experiments/ws-tool/docs/backlog.md`), for the user to review; it ships in a later ws release. Facts about the user's systems still go to WISDOM.md, configs and scripts as above.
 
 ## 6. Report
 

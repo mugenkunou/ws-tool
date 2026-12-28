@@ -187,6 +187,91 @@ func extract(home, name, stampText string) error {
 	return os.WriteFile(stampPath(home, name), []byte(stampText), 0o644)
 }
 
+// Retired names the built-ins of earlier releases that this ws does not ship
+// under that name. The value is the new name, or "" for a skill that left the
+// binary.
+var Retired = map[string]string{
+	"workspace-run":   "ws-run",
+	"workspace-write": "ws-write",
+	"pinpoint":        "ws-pinpoint",
+	"audit-session":   "ws-audit",
+	"suspects":        "",
+	"session-board":   "",
+}
+
+// Retire removes the managed copy an earlier ws left of each retired built-in.
+// A tool link to that copy moves to the new name; for a skill that left the
+// binary the link is removed. It returns one line per skill it retired, for
+// the user. Run it after Refresh, so the copy under the new name exists.
+func Retire(home string) ([]string, error) {
+	names := make([]string, 0, len(Retired))
+	for name := range Retired {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var notes []string
+	var errs []error
+	for _, name := range names {
+		old := filepath.Join(ManagedRoot(home), name)
+		if _, err := os.Lstat(old); err != nil || IsBuiltin(name) {
+			continue
+		}
+		renamed := Retired[name]
+		if !IsBuiltin(renamed) {
+			renamed = ""
+		}
+		var tools []string
+		for _, t := range BuiltinLinks(home, name) {
+			if err := os.Remove(filepath.Join(t.DirPath(home), name)); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			tools = append(tools, t.Name)
+			if renamed == "" {
+				continue
+			}
+			link := filepath.Join(t.DirPath(home), renamed)
+			if _, err := os.Lstat(link); err == nil {
+				continue
+			}
+			if err := os.Symlink(filepath.Join(ManagedRoot(home), renamed), link); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if err := os.RemoveAll(old); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		_ = os.Remove(stampPath(home, name))
+		note := name + " is no longer a built-in skill"
+		if renamed != "" {
+			note = name + " is now " + renamed
+		}
+		if len(tools) > 0 {
+			verb := "unlinked from "
+			if renamed != "" {
+				verb = "relinked in "
+			}
+			note += "; " + verb + strings.Join(tools, ", ")
+		}
+		notes = append(notes, note)
+	}
+	return notes, errors.Join(errs...)
+}
+
+// RetiredHint says what became of a retired built-in's name. It is empty for
+// any other name.
+func RetiredHint(name string) string {
+	renamed, ok := Retired[name]
+	switch {
+	case !ok || IsBuiltin(name):
+		return ""
+	case IsBuiltin(renamed):
+		return "it is now " + renamed
+	}
+	return "it is no longer a built-in skill"
+}
+
 // Dev makes the managed copy of a built-in a symlink to <source>/skills/<name>,
 // so edits in the checkout are live in every tool linked to it.
 func Dev(home, source, name string) error {

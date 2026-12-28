@@ -1,5 +1,5 @@
 ---
-name: audit-session
+name: ws-audit
 description: Check this session's work against the user's failure principles, using an independent reader of the transcript. Run by the user only.
 argument-hint: "[last]"
 disable-model-invocation: true
@@ -16,7 +16,7 @@ The findings come from a separate reader of the record, because an agent grading
 Add `--since-last-prompt` to the second line if the argument is `last`.
 
 ```bash
-D="${WS_TMP:-$HOME/tmp}/agent/audit-session.$(date +%Y-%m)/$(date +%d-%H%M%S)" && (umask 077; mkdir -p "$D") && echo "$D"
+D="${WS_TMP:-$HOME/tmp}/agent/ws-audit.$(date +%Y-%m)/$(date +%d-%H%M%S)" && (umask 077; mkdir -p "$D") && echo "$D"
 python3 "${CLAUDE_SKILL_DIR}/scripts/session-dump.py" --session "${CLAUDE_SESSION_ID}" --result-chars 2500 --out "$D/dump.txt"
 ```
 

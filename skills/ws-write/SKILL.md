@@ -1,5 +1,5 @@
 ---
-name: workspace-write
+name: ws-write
 description: Build reusable blocks in ~/Workspace (API reference, scripts, configs, pass entries, WISDOM.md lessons, runbook entries) from a task done once, whether a HAR, curl commands, shell history, a rough script, or a run just improvised. Also use before creating, editing or moving any file in ~/Workspace, and when the user asks where a file belongs.
 ---
 
@@ -12,7 +12,7 @@ description: Build reusable blocks in ~/Workspace (API reference, scripts, confi
 - runbooks say how a task is done: which blocks, in what order, and what to decide on the way (`RUNBOOKS.md`)
 - configs say where, and pass says with what authority
 
-This skill turns a task done once into blocks, reusing every block that already exists. It stops at the blocks and the runbook entry that names them in order. Doing the task is workspace-run's job.
+This skill turns a task done once into blocks, reusing every block that already exists. It stops at the blocks and the runbook entry that names them in order. Doing the task is ws-run's job.
 
 Two references sit beside this file:
 

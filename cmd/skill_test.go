@@ -137,16 +137,16 @@ func TestSkillUnknownToolAndVerb(t *testing.T) {
 	}
 }
 
-// withBuiltins replaces the embedded skills with workspace-write (and its
-// write-rules.md) and workspace-run, as ws v0.16 would ship them.
+// withBuiltins replaces the embedded skills with ws-write (and its
+// write-rules.md) and ws-run, as ws v0.16 would ship them.
 func withBuiltins(t *testing.T) {
 	t.Helper()
 	oldFS, oldVersion := skill.BuiltinFS, skill.Version
 	skill.BuiltinFS = fstest.MapFS{
-		"README.md":                      {Data: []byte("not a skill")},
-		"workspace-write/SKILL.md":       {Data: []byte("---\nname: workspace-write\n---\nSee `ws skill show workspace-write --path`.\n")},
-		"workspace-write/write-rules.md": {Data: []byte("rules")},
-		"workspace-run/SKILL.md":         {Data: []byte("---\nname: workspace-run\n---\n")},
+		"README.md":               {Data: []byte("not a skill")},
+		"ws-write/SKILL.md":       {Data: []byte("---\nname: ws-write\n---\nSee `ws skill show ws-write --path`.\n")},
+		"ws-write/write-rules.md": {Data: []byte("rules")},
+		"ws-run/SKILL.md":         {Data: []byte("---\nname: ws-run\n---\n")},
 	}
 	skill.Version = "v0.16"
 	t.Cleanup(func() { skill.BuiltinFS, skill.Version = oldFS, oldVersion })
@@ -160,7 +160,7 @@ func TestSkillScanShowsBothShelves(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
 	// A skill of yours with a built-in's name: the built-in wins.
-	clash := filepath.Join(e.ws, "agent", "skills", "workspace-run")
+	clash := filepath.Join(e.ws, "agent", "skills", "ws-run")
 	if err := os.MkdirAll(clash, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +172,8 @@ func TestSkillScanShowsBothShelves(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 	for _, want := range []string{
-		"Built-in (ws v0.16)", "workspace-write  v0.16", "Yours (", "review-pr",
-		"workspace-run  [warn] same name as a built-in; the built-in wins",
+		"Built-in (ws v0.16)", "ws-write   v0.16", "Yours (", "review-pr",
+		"ws-run  [warn] same name as a built-in; the built-in wins",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("scan lacks %q:\n%s", want, out)
@@ -201,11 +201,11 @@ func TestSkillScanShowsBothShelves(t *testing.T) {
 	shelves := map[string]string{}
 	for _, r := range env.Data.Skills {
 		shelves[r.Skill+"/"+r.Shelf] = r.Version
-		if r.Shelf == "yours" && r.Skill == "workspace-run" && !r.Shadowed {
+		if r.Shelf == "yours" && r.Skill == "ws-run" && !r.Shadowed {
 			t.Error("the clash is not marked shadowed")
 		}
 	}
-	if shelves["workspace-write/built-in"] != "v0.16" || shelves["review-pr/yours"] != "" || env.Data.Version != "v0.16" {
+	if shelves["ws-write/built-in"] != "v0.16" || shelves["review-pr/yours"] != "" || env.Data.Version != "v0.16" {
 		t.Fatalf("scan json = %s", out)
 	}
 }
@@ -213,8 +213,8 @@ func TestSkillScanShowsBothShelves(t *testing.T) {
 func TestSkillShowBothShelves(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
-	code, out, _ := e.run("", "skill", "show", "workspace-write", "--path")
-	if code != 0 || strings.TrimSpace(out) != e.managed("workspace-write") {
+	code, out, _ := e.run("", "skill", "show", "ws-write", "--path")
+	if code != 0 || strings.TrimSpace(out) != e.managed("ws-write") {
 		t.Fatalf("show --path = %d %q", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(strings.TrimSpace(out), "write-rules.md")); err != nil {
@@ -223,8 +223,8 @@ func TestSkillShowBothShelves(t *testing.T) {
 	if _, out, _ := e.run("", "skill", "show", "review-pr", "--path"); strings.TrimSpace(out) != filepath.Join(e.ws, "agent", "skills", "review-pr") {
 		t.Fatalf("show --path for yours = %q", out)
 	}
-	code, out, _ = e.run("", "skill", "show", "workspace-write")
-	for _, want := range []string{"shelf", "built-in", "v0.16", "~/.local/share/ws/skills/workspace-write", "tools", "none"} {
+	code, out, _ = e.run("", "skill", "show", "ws-write")
+	for _, want := range []string{"shelf", "built-in", "v0.16", "~/.local/share/ws/skills/ws-write", "tools", "none"} {
 		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("show lacks %q:\n%s", want, out)
 		}
@@ -237,29 +237,29 @@ func TestSkillShowBothShelves(t *testing.T) {
 func TestSkillInstallBuiltinDevAndBack(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
-	link := filepath.Join(e.home, ".claude", "skills", "workspace-write")
-	if code, out, errOut := e.run("y\n", "skill", "install", "workspace-write", "--tool", "claude"); code != 0 {
+	link := filepath.Join(e.home, ".claude", "skills", "ws-write")
+	if code, out, errOut := e.run("y\n", "skill", "install", "ws-write", "--tool", "claude"); code != 0 {
 		t.Fatalf("install exit %d: %s%s", code, out, errOut)
 	}
-	if target, _ := os.Readlink(link); target != e.managed("workspace-write") {
+	if target, _ := os.Readlink(link); target != e.managed("ws-write") {
 		t.Fatalf("link = %q, want the managed copy", target)
 	}
 
 	src := t.TempDir()
-	checkout := filepath.Join(src, "skills", "workspace-write")
+	checkout := filepath.Join(src, "skills", "ws-write")
 	if err := os.MkdirAll(checkout, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(checkout, "SKILL.md"), []byte("live"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errOut := e.run("y\n", "skill", "install", "--dev="+src, "workspace-write"); code != 0 {
+	if code, out, errOut := e.run("y\n", "skill", "install", "--dev="+src, "ws-write"); code != 0 {
 		t.Fatalf("install --dev exit %d: %s%s", code, out, errOut)
 	}
 	if b, _ := os.ReadFile(filepath.Join(link, "SKILL.md")); string(b) != "live" {
 		t.Fatalf("the tool does not see the checkout: %q", b)
 	}
-	if _, out, _ := e.run("", "skill", "scan", "--tool", "claude"); !strings.Contains(out, "workspace-write  dev") {
+	if _, out, _ := e.run("", "skill", "scan", "--tool", "claude"); !strings.Contains(out, "ws-write   dev") {
 		t.Errorf("scan does not show dev mode:\n%s", out)
 	}
 	if code, _, errOut := e.run("y\n", "skill", "install", "--dev", "review-pr"); code != 1 || !strings.Contains(errOut, "built-in") {
@@ -267,15 +267,15 @@ func TestSkillInstallBuiltinDevAndBack(t *testing.T) {
 	}
 
 	// A plain install switches it back; the link stays as it is.
-	code, out, errOut := e.run("y\n", "skill", "install", "workspace-write", "--tool", "claude")
-	if code != 0 || !strings.Contains(out, "Switch built-in workspace-write back") {
+	code, out, errOut := e.run("y\n", "skill", "install", "ws-write", "--tool", "claude")
+	if code != 0 || !strings.Contains(out, "Switch built-in ws-write back") {
 		t.Fatalf("plain install exit %d: %s%s", code, out, errOut)
 	}
 	if b, _ := os.ReadFile(filepath.Join(link, "SKILL.md")); string(b) == "live" {
 		t.Fatal("still linked to the checkout")
 	}
 
-	if code, out, errOut := e.run("y\n", "skill", "uninstall", "workspace-write", "--tool", "claude"); code != 0 {
+	if code, out, errOut := e.run("y\n", "skill", "uninstall", "ws-write", "--tool", "claude"); code != 0 {
 		t.Fatalf("uninstall exit %d: %s%s", code, out, errOut)
 	}
 	if _, err := os.Lstat(link); err == nil {
@@ -287,7 +287,7 @@ func TestSkillInstallPicklistLabelsShelves(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
 	_, out, _ := e.run("", "skill", "install", "--tool", "claude")
-	for _, want := range []string{"workspace-run    built-in", "workspace-write  built-in", "review-pr        yours"} {
+	for _, want := range []string{"ws-run     built-in", "ws-write   built-in", "review-pr  yours"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("picklist lacks %q:\n%s", want, out)
 		}
@@ -297,24 +297,24 @@ func TestSkillInstallPicklistLabelsShelves(t *testing.T) {
 func TestSkillEject(t *testing.T) {
 	withBuiltins(t)
 	e := newSkEnv(t)
-	if code, _, errOut := e.run("y\n", "skill", "install", "workspace-write", "--tool", "claude"); code != 0 {
+	if code, _, errOut := e.run("y\n", "skill", "install", "ws-write", "--tool", "claude"); code != 0 {
 		t.Fatal(errOut)
 	}
-	code, out, errOut := e.run("y\n", "skill", "eject", "workspace-write")
+	code, out, errOut := e.run("y\n", "skill", "eject", "ws-write")
 	if code != 0 || !strings.Contains(out, "repoint claude") {
 		t.Fatalf("eject exit %d: %s%s", code, out, errOut)
 	}
-	copyDir := filepath.Join(e.ws, "agent", "skills", "workspace-write")
+	copyDir := filepath.Join(e.ws, "agent", "skills", "ws-write")
 	if b, _ := os.ReadFile(filepath.Join(copyDir, ".ws-ejected")); string(b) != "v0.16\n" {
 		t.Fatalf(".ws-ejected = %q", b)
 	}
-	if target, _ := os.Readlink(filepath.Join(e.home, ".claude", "skills", "workspace-write")); target != copyDir {
+	if target, _ := os.Readlink(filepath.Join(e.home, ".claude", "skills", "ws-write")); target != copyDir {
 		t.Fatalf("link = %q", target)
 	}
-	if _, out, _ := e.run("", "skill", "scan", "--tool", "claude"); !strings.Contains(out, "workspace-write  ejected from v0.16") {
+	if _, out, _ := e.run("", "skill", "scan", "--tool", "claude"); !strings.Contains(out, "ws-write   ejected from v0.16") {
 		t.Errorf("scan does not show the ejected copy under Yours:\n%s", out)
 	}
-	if code, _, errOut := e.run("y\n", "skill", "eject", "workspace-write"); code != 1 || !strings.Contains(errOut, "already yours") {
+	if code, _, errOut := e.run("y\n", "skill", "eject", "ws-write"); code != 1 || !strings.Contains(errOut, "already yours") {
 		t.Errorf("second eject: %d %q", code, errOut)
 	}
 	if code, _, _ := e.run("y\n", "skill", "eject", "review-pr"); code != 1 {
@@ -369,7 +369,7 @@ func TestInitHintsBuiltinSkills(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(home, ".claude", "skills", "workspace-write")
+	link := filepath.Join(home, ".claude", "skills", "ws-write")
 	testSetXDG(t)
 	var out, errOut bytes.Buffer
 	ws := filepath.Join(t.TempDir(), "Workspace")
@@ -377,7 +377,7 @@ func TestInitHintsBuiltinSkills(t *testing.T) {
 		t.Fatalf("init exit %d: %s", code, errOut.String())
 	}
 	// A hint only: init never asks and never links.
-	if !strings.Contains(out.String(), "Built-in skills (workspace-run, workspace-write): `ws skill install`") {
+	if !strings.Contains(out.String(), "Built-in skills (ws-run, ws-write): `ws skill install`") {
 		t.Errorf("no hint:\n%s", out.String())
 	}
 	if strings.Contains(out.String(), "[y/N]") {
@@ -385,5 +385,53 @@ func TestInitHintsBuiltinSkills(t *testing.T) {
 	}
 	if _, err := os.Lstat(link); err == nil {
 		t.Fatal("init linked the skills")
+	}
+}
+
+func TestSkillRetiredNameIsRelinkedAndTold(t *testing.T) {
+	withBuiltins(t)
+	e := newSkEnv(t)
+	// What an earlier ws left: a managed copy under the old name and a link to it.
+	old := e.managed("workspace-run")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "SKILL.md"), []byte("old"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(e.home, ".claude", "skills", "workspace-run")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(old, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, errOut := e.run("", "skill", "scan", "--dry-run"); strings.Contains(errOut, "is now") {
+		t.Fatalf("a dry run retired the name: %s", errOut)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatal("a dry run removed the link")
+	}
+
+	code, out, errOut := e.run("", "skill", "scan", "--tool", "claude")
+	if code != 0 || !strings.Contains(errOut, "note: workspace-run is now ws-run; relinked in claude") {
+		t.Fatalf("exit %d, stderr: %s", code, errOut)
+	}
+	if !strings.Contains(out, "ws-run     v0.16   [ok]") {
+		t.Errorf("scan does not show ws-run installed:\n%s", out)
+	}
+	if target, _ := os.Readlink(filepath.Join(e.home, ".claude", "skills", "ws-run")); target != e.managed("ws-run") {
+		t.Errorf("ws-run link = %q", target)
+	}
+	if _, err := os.Lstat(link); err == nil {
+		t.Error("the old link is still there")
+	}
+	if _, _, errOut := e.run("", "skill", "scan"); strings.Contains(errOut, "is now") {
+		t.Errorf("told twice: %s", errOut)
+	}
+	code, _, errOut = e.run("", "skill", "show", "workspace-run", "--path")
+	if code != 1 || !strings.Contains(errOut, "no such skill: workspace-run (it is now ws-run)") {
+		t.Errorf("show of the old name: exit %d, %s", code, errOut)
 	}
 }
