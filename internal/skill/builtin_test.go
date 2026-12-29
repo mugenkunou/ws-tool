@@ -90,9 +90,8 @@ func TestEmbeddedShelfExtracts(t *testing.T) {
 	}
 }
 
-// Claude Code loads ws-map as a plugin only when its manifest is extracted too.
+// Claude Code loads a plugin skill only when its manifest is extracted too.
 func TestEmbeddedPluginManifestIsTheOnlyDotfile(t *testing.T) {
-	const manifest = "ws-map/.claude-plugin/plugin.json"
 	err := fs.WalkDir(skills.FS, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -110,8 +109,10 @@ func TestEmbeddedPluginManifestIsTheOnlyDotfile(t *testing.T) {
 	if err := Refresh(home); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(ManagedRoot(home), filepath.FromSlash(manifest))); err != nil {
-		t.Error(err)
+	for _, name := range []string{"ws-map", "ws-playground"} {
+		if _, err := os.Stat(filepath.Join(ManagedRoot(home), name, ".claude-plugin", "plugin.json")); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

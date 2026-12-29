@@ -21,9 +21,10 @@ and moves the tool links to the new name.
 | `ws-pinpoint` | After an unclear answer: an independent critic reads it, the agent proves the open causes within a time budget and restates it as Problem, Cause, Fix. |
 | `ws-audit` | Check a session against `ws-audit/principles.md` with an independent reader of the transcript. |
 | `ws-map` | A pane beside the chat: the goal, where the work stands, what needs your decision, the direction taken. |
+| `ws-playground` | A pane beside the chat: the last answer as it reads with one of your skills. |
 
-`ws-map` is a Claude Code plugin: its folder holds `.claude-plugin/plugin.json` and no `SKILL.md`, which would take the name `/ws-map` from its command.
-After a change, run `claude plugin test skills/ws-map` and `claude plugin validate skills/ws-map`.
+`ws-map` and `ws-playground` are Claude Code plugins: their folders hold `.claude-plugin/plugin.json` and no `SKILL.md`, which would take the command's name.
+After a change, run `claude plugin test` and `claude plugin validate` on the folder.
 
 `ws-pinpoint` and `ws-audit` run only when the user types them
 (`disable-model-invocation: true`). Both read the session's transcript with

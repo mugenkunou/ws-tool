@@ -93,7 +93,8 @@ async function tick($: EngineInterface) {
   }
 }
 
-const isWsSkill = (name: string) => name.startsWith('ws-') && name !== PANE
+// The two panes are no work to map.
+const isWsSkill = (name: string) => name.startsWith('ws-') && name !== PANE && name !== 'ws-playground'
 /** Not awaited: the skill runs whether the pane opens or not. */
 function openFor($: EngineInterface) {
   isDue = true

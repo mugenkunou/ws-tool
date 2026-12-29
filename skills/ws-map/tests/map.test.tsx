@@ -65,6 +65,7 @@ test('only /ws-map and the ws-* skills open the pane, never the start of a sessi
   const started = (skill: string) => $.tool.call({ tool: 'Skill', skill } as never)
   await $.session.start({ source: 'startup', isInteractive: true, cwd: '/' } as never)
   await typed('ste')
+  await typed('ws-playground')
   await started('ste')
   expect(opened).toEqual([])
   for (const skill of ['ws-run', 'ws-write', 'ws-pinpoint', 'ws-audit']) await typed(skill)

@@ -1,0 +1,6 @@
+{
+  "name": "ws-playground",
+  "version": "1.0.0",
+  "description": "Playground: a pane that rewrites the last answer through one of your skills, without adding to the chat.",
+  "types": "./types/index.d.ts"
+}
