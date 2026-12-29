@@ -9,6 +9,7 @@ package skill
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -110,6 +111,19 @@ type Skill struct {
 	Shadowed bool
 }
 
+// holdsSkill reports whether a folder is a skill: it holds a SKILL.md, or the
+// manifest of a Claude Code plugin, which Claude Code loads from its skills
+// folder. A plugin that adds a command with its own name must not have a
+// SKILL.md: Claude Code gives the name to the skill and refuses the command.
+func holdsSkill(dir fs.FS) bool {
+	for _, file := range []string{"SKILL.md", ".claude-plugin/plugin.json"} {
+		if _, err := fs.Stat(dir, file); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // Root is the folder that holds the workspace's skills.
 func Root(workspace string) string { return filepath.Join(workspace, "agent", "skills") }
 
@@ -142,7 +156,7 @@ func List(workspace string) ([]Skill, error) {
 		if !info.IsDir() {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(p, "SKILL.md")); err != nil {
+		if !holdsSkill(os.DirFS(p)) {
 			continue
 		}
 		s := Skill{Name: e.Name(), Path: p, Shelf: Yours}

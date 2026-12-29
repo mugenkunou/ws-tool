@@ -1734,8 +1734,8 @@ on demand. A skill is a folder, or a symlink to one, that holds a `SKILL.md` wit
 `description` frontmatter. ws keeps skills on three shelves and links them into the skills
 folder of each tool that should have them:
 
-- **Built-in.** Skills that ship inside the ws binary (today `ws-write`, `ws-run`, `ws-pinpoint`
-  and `ws-audit`; `skills/README.md` says what each is for). ws extracts them, read-only (files
+- **Built-in.** Skills that ship inside the ws binary (today `ws-write`, `ws-run`, `ws-pinpoint`,
+  `ws-audit` and `ws-map`; `skills/README.md` says what each is for). ws extracts them, read-only (files
   `0444`), to `$XDG_DATA_HOME/ws/skills/<name>/` (default `~/.local/share/ws/skills`), and tool
   links point at that copy. Every ws command refreshes it when the binary's version or content
   differs from what is there, so a new ws updates every tool with no reinstall. The refresh is
@@ -1745,6 +1745,11 @@ folder of each tool that should have them:
   the workspace's own docs: `ws-run` finds the route for a goal in `references/RUNBOOKS.md`
   (§2.2) and updates it after the run; `ws-write` adds or fixes its entries when it turns a task
   into blocks.
+  `ws-map` is a Claude Code plugin, not instructions: its folder holds
+  `.claude-plugin/plugin.json` in place of a `SKILL.md`, and Claude Code loads such a folder from its skills folder as a
+  plugin. Its pane, the Mission map, opens when the user types `/ws-map` or when another `ws-`
+  skill runs, never at the start of a session; `/ws-map off` closes it. In other tools it does
+  nothing. The open pane asks Haiku for its text, on the user's own Claude account.
   A built-in name that an earlier ws shipped and this one does not is retired on the first run
   that is not a `--dry-run`: ws removes its managed copy, moves each tool link that pointed at
   it to the new name (or removes the link when the skill left the binary), and says so once on

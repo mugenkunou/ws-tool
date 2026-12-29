@@ -1,10 +1,14 @@
 package skill
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/mugenkunou/ws-tool/skills"
 )
 
 // builtins replaces the embedded skills with a fake shelf and points the
@@ -44,6 +48,34 @@ func TestBuiltinNamesSkipNonSkills(t *testing.T) {
 	}
 }
 
+func TestAPluginWithoutASkillFileIsABuiltin(t *testing.T) {
+	shelf := writeShelf(t)
+	shelf["ws-pane/.claude-plugin/plugin.json"] = "{}"
+	builtins(t, "v1", shelf)
+	home, ws := env(t)
+	if err := Refresh(home); err != nil {
+		t.Fatal(err)
+	}
+	all, err := All(home, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := Find(all, "ws-pane")
+	if !ok || s.Broken || s.Path != filepath.Join(ManagedRoot(home), "ws-pane") {
+		t.Fatalf("plugin = %+v, %v", s, ok)
+	}
+	if err := Install(home, ws, claude(t), s); err != nil {
+		t.Fatal(err)
+	}
+	if err := Eject(home, ws, "ws-pane"); err != nil {
+		t.Fatal(err)
+	}
+	all, _ = All(home, ws)
+	if s, ok := Find(all, "ws-pane"); !ok || s.Shelf != Yours {
+		t.Fatalf("after eject = %+v, %v", s, ok)
+	}
+}
+
 func TestEmbeddedShelfExtracts(t *testing.T) {
 	// The real embedded folder, which may hold no skill yet.
 	home := t.TempDir()
@@ -55,6 +87,31 @@ func TestEmbeddedShelfExtracts(t *testing.T) {
 		if s.Broken {
 			t.Errorf("built-in %s was not extracted", s.Name)
 		}
+	}
+}
+
+// Claude Code loads ws-map as a plugin only when its manifest is extracted too.
+func TestEmbeddedPluginManifestIsTheOnlyDotfile(t *testing.T) {
+	const manifest = "ws-map/.claude-plugin/plugin.json"
+	err := fs.WalkDir(skills.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if strings.Contains("/"+p, "/.") && !strings.HasSuffix(p, "/.claude-plugin/plugin.json") {
+			t.Errorf("dotfile embedded: %s", p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	if err := Refresh(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ManagedRoot(home), filepath.FromSlash(manifest))); err != nil {
+		t.Error(err)
 	}
 }
 

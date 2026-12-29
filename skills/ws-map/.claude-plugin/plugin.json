@@ -1,0 +1,6 @@
+{
+  "name": "ws-map",
+  "version": "1.0.0",
+  "description": "Mission map: a pane beside the chat with the goal, where the work stands, what needs your decision and the direction taken.",
+  "types": "./types/index.d.ts"
+}

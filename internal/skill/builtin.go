@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -53,7 +52,7 @@ func ManagedRoot(home string) string {
 }
 
 // BuiltinNames lists the built-in skills, sorted: the top-level folders of
-// BuiltinFS that hold a SKILL.md. Anything else there is skipped.
+// BuiltinFS that hold a skill (see holdsSkill). Anything else there is skipped.
 func BuiltinNames() []string {
 	entries, err := fs.ReadDir(BuiltinFS, ".")
 	if err != nil {
@@ -64,7 +63,7 @@ func BuiltinNames() []string {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		if _, err := fs.Stat(BuiltinFS, path.Join(e.Name(), "SKILL.md")); err != nil {
+		if sub, err := fs.Sub(BuiltinFS, e.Name()); err != nil || !holdsSkill(sub) {
 			continue
 		}
 		out = append(out, e.Name())
@@ -134,7 +133,7 @@ func Refresh(home string) error {
 			continue
 		}
 		got, _ := os.ReadFile(stampPath(home, name))
-		if _, err := os.Stat(filepath.Join(ManagedRoot(home), name, "SKILL.md")); err == nil && string(got) == want {
+		if holdsSkill(os.DirFS(filepath.Join(ManagedRoot(home), name))) && string(got) == want {
 			continue
 		}
 		if err := extract(home, name, want); err != nil {
@@ -283,7 +282,7 @@ func Dev(home, source, name string) error {
 		return err
 	}
 	target := filepath.Join(source, "skills", name)
-	if _, err := os.Stat(filepath.Join(target, "SKILL.md")); err != nil {
+	if !holdsSkill(os.DirFS(target)) {
 		return fmt.Errorf("%s has no SKILL.md", target)
 	}
 	managed := ManagedRoot(home)
@@ -388,7 +387,7 @@ func Builtins(home string) []Skill {
 		if target, dev := DevTarget(home, name); dev {
 			s.Dev = target
 		}
-		if _, err := os.Stat(filepath.Join(s.Path, "SKILL.md")); err != nil {
+		if !holdsSkill(os.DirFS(s.Path)) {
 			s.Broken = true
 		}
 		out = append(out, s)
