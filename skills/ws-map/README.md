@@ -12,6 +12,7 @@ It has no `SKILL.md` on purpose: Claude Code would give the name `/ws-map` to th
 - **Your move**: decisions for the user, each with a suggested answer. Drawn only when there is one.
 - **Progress**: at most three big pieces of the work.
 - **Direction**: at most four standing decisions, taken and ruled out.
+- **Usage**, at the foot: how full the context window is (live), and the plan limits that `/usage` shows, as bars that run through the phase colours and end red. The map reads the limits every 10 minutes while the pane is visible, with `claude -p /usage`, which asks no model.
 
 The map is for viewing only. The user steers in the chat.
 

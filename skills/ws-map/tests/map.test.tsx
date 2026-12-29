@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import { demoAt, DEMO_LENGTH } from '../hooks/demo'
 import { digest, parse } from '../hooks/mapper'
+import { colorAt } from '../hooks/meters'
+import { parseUsage } from '../hooks/usage'
 
 const PANE = {
   plugin: 'ws-map', component: 'Pane', requestId: 'ws-map', surface: 'terminal',
@@ -37,7 +39,7 @@ test('every phase draws the same sections, and lights its own chip', async ($, o
     e.key === 'demo' ? ({ value: { value: { shape: 'demo-6', value: demoAt(at, 0) }, version: 1 } } as never) : next(e))
   for (at = 0; at < DEMO_LENGTH; at++) {
     const ui = await $.ui.mount(PANE)
-    for (const name of ['GOAL', demoAt(at, 0)!.live.isRunning ? 'NOW' : 'RESULT', 'PROGRESS', 'DIRECTION']) {
+    for (const name of ['GOAL', demoAt(at, 0)!.live.isRunning ? 'NOW' : 'RESULT', 'PROGRESS', 'DIRECTION', 'USAGE']) {
       expect(await ui.find({ type: 'Text', text: new RegExp(`^${name}$`) })).toBeDefined()
     }
     const chips = await ui.findAll({ type: 'Text', text: new RegExp(`^ ${demoAt(at, 0)!.brief.phase}( ×2)? $`) })
@@ -54,6 +56,8 @@ test('only /ws-map and the ws-* skills open the pane, never the start of a sessi
   })
   on('command.register', () => ({ value: { command: 'ws-map' } }) as never)
   on('clock.every', () => ({ value: undefined }) as never)
+  on('clock.now', () => ({ value: 0 }) as never)
+  on('ui.panes', () => ({ value: [] }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   on('command.run', () => ({ text: '' }) as never)
   on('tool.call', () => ({ result: 'ok' }) as never)
@@ -67,4 +71,19 @@ test('only /ws-map and the ws-* skills open the pane, never the start of a sessi
   await started('ws-run')
   await typed('ws-map')
   expect(opened).toEqual(Array(6).fill('ws-map'))
+})
+
+test('the usage bars come from the text of /usage, and nothing else in it does', () => {
+  const text = `Current session: 4% used · 58m of 5h · resets Dec 29, 4:20pm (Asia/Kolkata)
+Current week (all models): 26% used · day 5 of 7 · resets Dec 31, 3:30pm (Asia/Kolkata)
+Current week (Fable): 49% used · resets Dec 31, 3:30pm (Asia/Kolkata)
+
+Last 24h · 485 requests · 25 sessions
+  71%  Start fresh when you switch tasks`
+  expect(parseUsage(text)).toEqual([{ name: 'Session', percent: 4 }, { name: 'Week', percent: 26 }, { name: 'Week Fable', percent: 49 }])
+  expect(parseUsage('Not logged in')).toEqual([])
+})
+
+test('a bar runs through the phase colors and ends red', () => {
+  expect([0, 0.3, 0.6, 0.85, 1, 2].map(colorAt)).toEqual([[183, 148, 246], [95, 168, 255], [46, 196, 196], [240, 160, 80], [255, 90, 90], [255, 90, 90]])
 })

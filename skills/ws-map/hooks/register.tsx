@@ -4,12 +4,14 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Live, Mark, Phase, Piece } from '../types'
 import { DEMO_LENGTH, DEMO_STEP_MS, demoAt } from './demo'
 import { PHASES, SCHEMA, SYSTEM, digest, parse } from './mapper'
+import { readUsage } from './usage'
 
 const PANE = 'ws-map' // also the name of the command and of this skill
 const TITLE = 'Mission map'
 const MODEL = 'haiku'
 const TICK_MS = 2_000
 const GAP_MS = 25_000 // least time between two briefs while the agent works
+const USAGE_MS = 10 * 60_000 // time between two reads of the plan usage
 const EVENTS = 4 // tool calls that make a new brief worthwhile
 
 const IDLE: Live = { isRunning: false, isSettling: false, startedAt: 0, endedAt: 0, visits: [] }
@@ -17,11 +19,14 @@ const brief = atom({ plugin: 'ws-map', key: 'brief' } as const, null, { shape: '
 const live = atom({ plugin: 'ws-map', key: 'live' } as const, IDLE, { shape: 'live-5' })
 const demo = atom({ plugin: 'ws-map', key: 'demo' } as const, null, { shape: 'demo-6' })
 const trouble = atom({ plugin: 'ws-map', key: 'trouble' } as const, '', { shape: 'trouble-1' })
+const usage = atom({ plugin: 'ws-map', key: 'usage' } as const, [], { shape: 'usage-1' })
+const context = atom({ plugin: 'ws-map', key: 'context' } as const, 0, { shape: 'context-1' })
 
 let events = 0
 let isDue = false
 let isMapping = false
 let mappedAt = 0
+let usageAt = 0
 let cursor: string | undefined
 
 async function refresh($: EngineInterface) {
@@ -53,12 +58,26 @@ async function refresh($: EngineInterface) {
   })
 }
 
+// A pane nobody sees costs nothing.
+const isSeen = async ($: EngineInterface) => (await $.ui.panes()).some(p => p.id === PANE && p.isPlaced)
+
+async function tickUsage($: EngineInterface) {
+  if (!(await isSeen($))) return
+  // The session knows its context without asking anyone, so this bar is live.
+  const percent = (await $.session.usage()).context.percent ?? 0
+  if (percent !== (await read($, context))) await update($, context, () => percent)
+  const now = await $.clock.now()
+  if (now - usageAt < USAGE_MS) return
+  usageAt = now
+  const bars = await readUsage($)
+  if (bars) await update($, usage, () => bars)
+}
+
 async function tick($: EngineInterface) {
   if (isMapping || !(isDue || events >= EVENTS)) return
   const now = await $.clock.now()
   if (!isDue && now - mappedAt < GAP_MS) return
-  // A pane nobody sees costs nothing.
-  if (!(await $.ui.panes()).some(p => p.id === PANE && p.isPlaced)) return
+  if (!(await isSeen($))) return
   isMapping = true
   isDue = false
   events = 0
@@ -116,7 +135,12 @@ export const register: Register = on => {
       immediate: true,
     })
     // The pane stays closed until the person or a ws-* skill opens it.
-    if (e.isInteractive) $.clock.every(TICK_MS, () => void tick($))
+    if (e.isInteractive) {
+      $.clock.every(TICK_MS, () => {
+        void tick($)
+        void tickUsage($)
+      })
+    }
 
     return next(e)
   })
@@ -135,6 +159,7 @@ export const register: Register = on => {
     }
     await stopDemo($)
     isDue = true
+    if (word === 'now') usageAt = 0
 
     return { text: 'Mission map open.' }
   })
@@ -192,8 +217,33 @@ export const register: Register = on => {
           })()
         : <Text bold color={accent}>{now.isRunning ? 'LIVE' : 'STANDBY'}</Text>
 
+    // Every section opens with the same line: its name, then a rule to the edge.
+    const heading = (title: string, isHot = false) => (
+      <Text>
+        <Text bold color={isHot ? accent : undefined}>{title}</Text>
+        <Text dimColor>{` ${'─'.repeat(Math.max(0, width - title.length - 1))}`}</Text>
+      </Text>
+    )
+    const bars = [{ name: 'Context', percent: await read($, context) }, ...(await read($, usage))]
+    const meters = () => {
+      if (e.surface !== 'terminal') return bars.map(b => <Text color={accent}>{`${b.name}: ${Math.round(b.percent)}%`}</Text>)
+      const { Client } = $.ui.resolve(e)
+
+      return <Client key="meters" module="./meters.tsx" width={width} height={bars.length} props={{ bars, isRunning: now.isRunning }} />
+    }
+    // The usage stays at the foot of the pane, however short the brief is.
+    const page = (body: JSX.Element) => (
+      <Box flexDirection="column" justifyContent="space-between" gap={1} minHeight={e.props.placement === 'dock' ? e.props.scroll.bodyRows : undefined}>
+        {body}
+        <Box flexDirection="column">
+          {heading('USAGE', true)}
+          {meters()}
+        </Box>
+      </Box>
+    )
+
     if (!it) {
-      return (
+      return page(
         <Box flexDirection="column" gap={1}>
           {pulse}
           <Text>{now.isRunning ? 'Writing the first brief. It takes a few seconds.' : 'No mission yet. Ask for something in the chat.'}</Text>
@@ -203,13 +253,6 @@ export const register: Register = on => {
       )
     }
 
-    // Every section opens with the same line: its name, then a rule to the edge.
-    const heading = (title: string, isHot = false) => (
-      <Text>
-        <Text bold color={isHot ? accent : undefined}>{title}</Text>
-        <Text dimColor>{` ${'─'.repeat(Math.max(0, width - title.length - 1))}`}</Text>
-      </Text>
-    )
     const piece = (p: Piece) => {
       const look = p.mark === 'going' ? { ...LOOK.going, color: accent } : LOOK[p.mark]
 
@@ -228,7 +271,7 @@ export const register: Register = on => {
       )
     }
 
-    return (
+    return page(
       <Box flexDirection="column" gap={1}>
         {pulse}
         <Box flexDirection="column">

@@ -28,6 +28,8 @@ export type Live = {
   /** The phases in the order they were entered, returns included. */
   visits: Phase[]
 }
+/** One plan limit, as /usage shows it. */
+export type Bar = { name: string; percent: number }
 export type Demo = { brief: Brief; live: Live } | null
 
 declare module 'claude-code' {
@@ -37,6 +39,9 @@ declare module 'claude-code' {
       live: Shaped<Live>
       demo: Shaped<Demo>
       trouble: Shaped<string>
+      usage: Shaped<Bar[]>
+      /** How full the context window is, in percent. */
+      context: Shaped<number>
     }
   }
 }
